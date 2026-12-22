@@ -1,0 +1,50 @@
+name: Kanban backup
+
+# Mirrors the GitHub Project board into kanban/Board.md (Obsidian Kanban format)
+# and kanban/board.json. Project-item events don't trigger workflows on
+# user-owned projects, so a schedule catches column moves.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, assigned, unassigned, milestoned, demilestoned]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kanban-backup
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Export project board
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_OWNER: ${{ vars.PROJECT_OWNER || github.repository_owner }}
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+          OUT_DIR: kanban
+        run: node scripts/kanban-export.mjs
+
+      - name: Commit if changed
+        run: |
+          git add kanban
+          if git diff --cached --quiet; then
+            echo "No board changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(kanban): sync board [skip ci]"
+          git pull --rebase
+          git push
