@@ -1,0 +1,196 @@
+{
+  "project": {
+    "title": "somewhere-afar",
+    "url": "https://github.com/users/HongleiGu/projects/1",
+    "owner": "HongleiGu",
+    "number": 1,
+    "statusField": "Status"
+  },
+  "columns": [
+    "Backlog",
+    "Todo",
+    "In Progress",
+    "Review",
+    "Done"
+  ],
+  "items": [
+    {
+      "status": "Todo",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 1,
+      "title": "Choose the brain: Hermes Agent or OpenClaw, and how it plugs into the hub",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/1",
+      "labels": [
+        "area: brain",
+        "type: decision"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Pick the agent framework that becomes Cherry's brain, reusing as much of it as possible instead of building our own agent loop.\n\nCandidates: **Hermes Agent** (leaned toward for research work and pet clients) and **OpenClaw** (largest skill ecosystem, security caveats; existing Docker setup in the `openclaw` project).\n\nQuestions to settle:\n- [ ] What each already gives us: tool use, skills, memory, cron/scheduling, chat API, multi-client sessions\n- [ ] How the hub talks to it (HTTP/WS API, gateway, or embedding) and how much of the hub it can replace (scheduler? store? notifier?)\n- [ ] OpenRouter as the model provider; key stays a secret\n- [ ] Sandboxing for shell/file tools on the VPS\n- [ ] Licence of each\n\nOutcome: a short decision note in `docs/` and the hub issue updated to match.\n",
+      "updatedAt": "2026-12-22T15:19:47Z"
+    },
+    {
+      "status": "In Progress",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 2,
+      "title": "Kanban: GitHub Project + Obsidian backup workflow",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/2",
+      "labels": [
+        "area: infra"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "GitHub Project is the board; `.github/workflows/kanban-backup.yml` mirrors it hourly (and on issue events) to `kanban/Board.md` (Obsidian Kanban format) and `kanban/board.json`.\n\n- [x] Project created, linked, columns Backlog / Todo / In Progress / Review / Done\n- [x] Labels\n- [ ] `PROJECT_TOKEN` secret (classic PAT, `read:project` only) and `PROJECT_NUMBER` variable\n- [ ] First workflow run succeeds\n- [ ] Project settings: enable \"Auto-add to project\" and \"Item closed → Done\" workflows\n- [ ] Open `kanban/` in Obsidian\n",
+      "updatedAt": "2026-12-22T15:19:50Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 3,
+      "title": "VPS: rent, join tailnet, lock down",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/3",
+      "labels": [
+        "area: infra"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Rent a small VPS (1 GB is enough, 2 GB comfortable) and put it in the tailnet with no public ports.\n\n- [ ] Choose provider: Vultr or DigitalOcean ~5–6 USD/month with a London region (confirm on order page); Hetzner CAX11 only if 4 GB is wanted and orderable\n- [ ] Tailscale on laptop, phone and VPS (`sudo tailscale up`), name `pet-hub`\n- [ ] Close public ports; use `tailscale ssh`\n- [ ] Unattended OS updates\n- [ ] Nightly SQLite backup to the laptop over the tailnet + provider snapshots\n",
+      "updatedAt": "2026-12-22T15:19:52Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 4,
+      "title": "Hub: event log, todos, outbox and sync endpoints",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/4",
+      "labels": [
+        "area: hub"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [ ] SQLite store: todos, schedule_cache, digest_items, ideas, events, pet_profile, outbox, devices\n- [ ] Append-only event log with client-generated IDs (safe retries)\n- [ ] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [ ] Outbox with per-message ack; ack on one device cancels others\n- [ ] Scheduler hooks: 07:30 paper scout, evening plan, reminders, weekly review\n- [ ] Bind to tailnet address / localhost only\n",
+      "updatedAt": "2026-12-22T15:19:55Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 5,
+      "title": "Pet engine: XState statechart with replay tests",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/5",
+      "labels": [
+        "area: pet"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Deterministic pet, no AI. Standalone package shared by all clients.\n\n- [ ] XState statechart, fakeable clock, seeded RNG\n- [ ] Regions: Activity (Idle, Alert, Focus, Thinking, Sleep), Mood (0–100, happy/neutral/worried), Attention (quiet hours, per-type cooldowns, daily cap ~5, snooze)\n- [ ] Events: tick, todo.due_soon, todo.overdue, todo.done, digest.ready, job.started, job.finished, user.focus_start, user.focus_end, quiet_hours.enter, user.ack, user.snooze\n- [ ] Replay tests: feed a recorded day, assert states and nudges\n",
+      "updatedAt": "2026-12-22T15:19:58Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 6,
+      "title": "Windows client (PWA first)",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/6",
+      "labels": [
+        "area: client"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "First client. Web UI in TypeScript; start as a PWA, wrap with Tauri 2 later.\n\n- [ ] Chat box, today's digest, todo list, ideas inbox, settings, the pet\n- [ ] Local cache + outbox of unsynced events (works offline)\n- [ ] Sync client: pull after cursor on launch/wake, then WebSocket\n- [ ] Escalation: pet bubble → OS toast after 10 min → push after 30 min\n- [ ] Windows: tray icon, autostart, native toasts, optional transparent always-on-top pet window\n",
+      "updatedAt": "2026-12-22T15:20:00Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 7,
+      "title": "Paper scout job and digest screen",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/7",
+      "labels": [
+        "area: brain"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Daily 07:30 paper scout, ideally as a Hermes/OpenClaw skill (reuse `paper-scout` from the openclaw project).\n\n- [ ] Stages: fetch (arXiv, Semantic Scholar, HF), triage, read, ideate, critique, deliver\n- [ ] Interests: LLMs, agents, RL, formal verification, fact-checking, world models, KG, RAG\n- [ ] Brief output: highlights, limitations, research directions with feasibility + novelty check\n- [ ] Results written to the hub's digest_items / ideas; push carries only \"digest ready\"\n- [ ] Digest screen in the client\n",
+      "updatedAt": "2026-12-22T15:20:03Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 8,
+      "title": "Android client and push",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/8",
+      "labels": [
+        "area: client"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "- [ ] Same web client on Android (PWA first, Tauri 2 Android if it's mature enough)\n- [ ] ntfy push (works without Google Play push); tap opens the app over Tailscale\n- [ ] Docs: disable battery optimisation for Tailscale and the app\n",
+      "updatedAt": "2026-12-22T15:20:05Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 9,
+      "title": "Optional WeChat / QQ digest adapter",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/9",
+      "labels": [
+        "area: channel"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Optional one-way digest drop to WeChat (iLink) or QQ. Check what Hermes/OpenClaw adapters already exist before writing one.\n\n- [ ] Track last inbound time; nudge at ~last message + 14 h with a reply worth sending\n- [ ] Before each send check token age; over ~16 h route to the fallback channel first\n- [ ] Log ret, errmsg and HTTP status on every failure; 30 s cooldown retry for rate limits\n- [ ] Never automate the user's own WeChat to message the bot\n",
+      "updatedAt": "2026-12-22T15:20:08Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 10,
+      "title": "Spike: WeChat iLink cold-send test (stale token, tokenless)",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/10",
+      "labels": [
+        "area: channel",
+        "type: spike"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Stay silent toward the bot for 30 h or more, then send three messages cold:\n1. with the stale context_token\n2. tokenless\n3. message ID check\n\nRecord ret, errmsg, HTTP status, and whether it actually reached the phone. Decides whether #9 is worth building.\n",
+      "updatedAt": "2026-12-22T15:20:11Z"
+    },
+    {
+      "status": "Backlog",
+      "type": "Issue",
+      "repo": "HongleiGu/somewhere-afar",
+      "number": 11,
+      "title": "Pet animations: one clip per state from CharacterForge",
+      "state": "OPEN",
+      "url": "https://github.com/HongleiGu/somewhere-afar/issues/11",
+      "labels": [
+        "area: pet"
+      ],
+      "assignees": [],
+      "milestone": null,
+      "body": "Use CharacterForge (3D route: Tripo parts + VRM springs) to produce one clip per pet state: Idle, Alert, Focus, Thinking, Sleep, plus mood variants.\n\n- [ ] Decide character and art style\n- [ ] Clip list and export format the client can play\n",
+      "updatedAt": "2026-12-22T15:20:13Z"
+    }
+  ]
+}
