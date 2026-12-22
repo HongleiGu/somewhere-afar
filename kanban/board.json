@@ -44,8 +44,8 @@
       ],
       "assignees": [],
       "milestone": null,
-      "body": "GitHub Project is the board; `.github/workflows/kanban-backup.yml` mirrors it hourly (and on issue events) to `kanban/Board.md` (Obsidian Kanban format) and `kanban/board.json`.\n\n- [x] Project created, linked, columns Backlog / Todo / In Progress / Review / Done\n- [x] Labels\n- [ ] `PROJECT_TOKEN` secret (classic PAT, `read:project` only) and `PROJECT_NUMBER` variable\n- [ ] First workflow run succeeds\n- [ ] Project settings: enable \"Auto-add to project\" and \"Item closed → Done\" workflows\n- [ ] Open `kanban/` in Obsidian\n",
-      "updatedAt": "2026-12-22T15:19:50Z"
+      "body": "GitHub Project is the board; `.github/workflows/kanban-backup.yml` mirrors it hourly (and on issue events) to `kanban/Board.md` (Obsidian Kanban format) and `kanban/board.json`.\n\n- [x] Project created, linked, columns Backlog / Todo / In Progress / Review / Done\n- [x] Labels\n- [x] `PROJECT_TOKEN` secret (classic PAT, `read:project` only) and `PROJECT_NUMBER` variable\n- [x] First workflow run succeeds\n- [ ] Project settings: enable \"Auto-add to project\" and \"Item closed → Done\" workflows\n- [ ] Open `kanban/` in Obsidian",
+      "updatedAt": "2026-12-22T15:35:10Z"
     },
     {
       "status": "Backlog",
