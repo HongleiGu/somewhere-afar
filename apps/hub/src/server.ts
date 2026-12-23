@@ -1,0 +1,129 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import websocket from "@fastify/websocket";
+import type { WebSocket } from "ws";
+import {
+  PROTOCOL_VERSION,
+  PostEventsBody,
+  WsClientFrame,
+  type StoredEvent,
+  type WsHubFrame,
+} from "@afar/protocol";
+import { authenticate, bearer, type Device } from "./devices.ts";
+import type { Store } from "./store.ts";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    device: Device;
+  }
+}
+
+export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number };
+
+export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
+  await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+
+  app.get("/health", async () => ({ status: "ok", seq: store.lastSeq(), protocol: PROTOCOL_VERSION }));
+
+  // Everything under /v1 needs a device token (except the WS, which sends it in `hello`,
+  // because browsers cannot set headers on a WebSocket).
+  app.register(async (v1) => {
+    v1.addHook("onRequest", async (req, reply) => {
+      if (req.url.startsWith("/v1/ws")) return;
+      const device = authenticate(store.db, bearer(req.headers.authorization));
+      if (!device) return reply.code(401).send({ error: "invalid or missing device token" });
+      req.device = device;
+    });
+
+    v1.post("/events", async (req, reply) => {
+      const body = PostEventsBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: body.error.issues });
+      return store.appendClient(req.device.device_id, body.data.events);
+    });
+
+    v1.get<{ Querystring: { after?: string; limit?: string } }>("/events", async (req, reply) => {
+      const after = Number(req.query.after ?? 0);
+      const limit = Math.min(Number(req.query.limit ?? 500), 1000);
+      if (!Number.isInteger(after) || after < 0 || !Number.isInteger(limit) || limit < 1) {
+        return reply.code(400).send({ error: "after and limit must be non-negative integers" });
+      }
+      return store.eventsAfter(after, limit);
+    });
+
+    v1.get("/snapshot", async () => store.snapshot());
+
+    v1.get("/me", async (req) => req.device);
+
+    v1.get("/ws", { websocket: true }, (socket) => liveSync(socket, store, opts.helloTimeoutMs ?? 5000));
+  }, { prefix: "/v1" });
+
+  return app;
+}
+
+/**
+ * Live sync over one WebSocket:
+ *   client: {type:"hello", token, after}
+ *   hub:    welcome, every event with seq > after, caught_up, then live events.
+ * Live events that arrive while the backlog is being sent are buffered so the
+ * client sees each seq exactly once and in order.
+ */
+function liveSync(socket: WebSocket, store: Store, helloTimeoutMs: number) {
+  const send = (f: WsHubFrame) => socket.readyState === socket.OPEN && socket.send(JSON.stringify(f));
+  let device: Device | null = null;
+  let unsubscribe: (() => void) | null = null;
+  const timer = setTimeout(() => {
+    if (!device) {
+      send({ type: "error", error: "hello timeout" });
+      socket.close(4001, "hello timeout");
+    }
+  }, helloTimeoutMs);
+
+  socket.on("message", (raw) => {
+    let frame: WsClientFrame;
+    try {
+      frame = WsClientFrame.parse(JSON.parse(String(raw)));
+    } catch {
+      send({ type: "error", error: "bad frame" });
+      return;
+    }
+    if (frame.type === "ping") return send({ type: "pong" });
+    if (device) return send({ type: "error", error: "already said hello" });
+
+    device = authenticate(store.db, frame.token);
+    if (!device) {
+      send({ type: "error", error: "invalid token" });
+      socket.close(4003, "invalid token");
+      return;
+    }
+    clearTimeout(timer);
+    send({ type: "welcome", device_id: device.device_id, protocol: PROTOCOL_VERSION });
+
+    let sent = frame.after;
+    let catchingUp = true;
+    const buffered: StoredEvent[] = [];
+    unsubscribe = store.subscribe((e) => {
+      if (catchingUp) buffered.push(e);
+      else if (e.seq > sent) {
+        send({ type: "event", event: e });
+        sent = e.seq;
+      }
+    });
+    for (;;) {
+      const page = store.eventsAfter(sent, 500);
+      for (const e of page.events) send({ type: "event", event: e });
+      sent = page.last_seq;
+      if (!page.has_more) break;
+    }
+    for (const e of buffered) if (e.seq > sent) {
+      send({ type: "event", event: e });
+      sent = e.seq;
+    }
+    catchingUp = false;
+    send({ type: "caught_up", seq: sent });
+  });
+
+  socket.on("close", () => {
+    clearTimeout(timer);
+    unsubscribe?.();
+  });
+}

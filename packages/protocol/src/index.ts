@@ -1,0 +1,165 @@
+// Shared contract between the hub and every client (Windows, Android, web).
+//
+// Everything that changes state is an event. Clients generate the event id
+// (UUID), so retrying a POST is safe: the hub ignores ids it already has.
+// The hub assigns `seq`, a strictly increasing number; devices sync by asking
+// for "events after seq N" and then listening on the WebSocket.
+import { z } from "zod";
+
+export const PROTOCOL_VERSION = 1;
+
+const id = z.string().min(1).max(64);
+const isoTime = z.iso.datetime({ offset: true });
+const title = z.string().min(1).max(500);
+
+// ---------------------------------------------------------------- payloads
+
+export const TodoFields = z.object({
+  title,
+  notes: z.string().max(10_000).optional(),
+  due_at: isoTime.nullable().optional(),
+  priority: z.enum(["low", "normal", "high"]).optional(),
+  tags: z.array(z.string().max(50)).max(20).optional(),
+});
+
+export const PetProfileFields = z
+  .object({
+    name: z.string().min(1).max(50),
+    quiet_start: z.string().regex(/^\d{2}:\d{2}$/), // "23:00", hub-local time
+    quiet_end: z.string().regex(/^\d{2}:\d{2}$/),
+    daily_nudge_cap: z.number().int().min(0).max(50),
+  })
+  .partial();
+
+/** Events a client may send. */
+export const ClientPayloads = {
+  "todo.created": TodoFields.extend({ todo_id: id }),
+  "todo.updated": z.object({ todo_id: id, fields: TodoFields.partial() }),
+  "todo.completed": z.object({ todo_id: id }),
+  "todo.reopened": z.object({ todo_id: id }),
+  "todo.deleted": z.object({ todo_id: id }),
+  "pet_profile.updated": z.object({ fields: PetProfileFields }),
+  "outbox.acked": z.object({ outbox_id: id }),
+  "outbox.snoozed": z.object({ outbox_id: id, until: isoTime }),
+  "user.focus_started": z.object({ minutes: z.number().int().min(1).max(600) }),
+  "user.focus_ended": z.object({}),
+} as const;
+
+/** Events only the hub emits (clients posting these are rejected). */
+export const HubPayloads = {
+  "outbox.created": z.object({
+    outbox_id: id,
+    kind: z.enum(["digest", "reminder", "job", "info"]),
+    title,
+    body: z.string().max(4_000).optional(),
+    priority: z.enum(["low", "normal", "urgent"]),
+    ref: z.string().max(200).optional(), // e.g. "digest:2026-12-23"
+  }),
+  "job.started": z.object({ job_id: id, kind: z.string().max(50), title }),
+  "job.progress": z.object({ job_id: id, tool: z.string().max(100), preview: z.string().max(300).optional() }),
+  "job.finished": z.object({
+    job_id: id,
+    status: z.enum(["completed", "failed", "cancelled"]),
+    summary: z.string().max(2_000).optional(),
+  }),
+  "digest.ready": z.object({ digest_id: id, date: z.string(), title }),
+} as const;
+
+export type ClientEventType = keyof typeof ClientPayloads;
+export type HubEventType = keyof typeof HubPayloads;
+export type EventType = ClientEventType | HubEventType;
+export const CLIENT_EVENT_TYPES = Object.keys(ClientPayloads) as ClientEventType[];
+export const HUB_EVENT_TYPES = Object.keys(HubPayloads) as HubEventType[];
+
+export type PayloadOf<T extends EventType> = T extends ClientEventType
+  ? z.infer<(typeof ClientPayloads)[T]>
+  : T extends HubEventType
+    ? z.infer<(typeof HubPayloads)[T]>
+    : never;
+
+// ---------------------------------------------------------------- envelopes
+
+/** What a client sends. */
+export const NewEvent = z.object({
+  id: z.uuid(),
+  type: z.string(),
+  payload: z.unknown(),
+  created_at: isoTime, // device clock, informational only; order is by seq
+});
+export type NewEvent = z.infer<typeof NewEvent>;
+
+/** What the hub stores and sends back. */
+export type StoredEvent = {
+  seq: number;
+  id: string;
+  type: EventType;
+  payload: unknown;
+  device_id: string; // "hub" for hub-emitted events
+  created_at: string;
+  received_at: string;
+};
+
+/** Validate a client event's payload. Returns an error string or the parsed payload. */
+export function parseClientEvent(e: NewEvent):
+  | { ok: true; type: ClientEventType; payload: unknown }
+  | { ok: false; error: string } {
+  if ((HUB_EVENT_TYPES as string[]).includes(e.type)) {
+    return { ok: false, error: `type ${e.type} is hub-only` };
+  }
+  const schema = (ClientPayloads as Record<string, z.ZodType>)[e.type];
+  if (!schema) return { ok: false, error: `unknown type ${e.type}` };
+  const r = schema.safeParse(e.payload);
+  if (!r.success) return { ok: false, error: z.prettifyError(r.error) };
+  return { ok: true, type: e.type as ClientEventType, payload: r.data };
+}
+
+// ---------------------------------------------------------------- HTTP API
+
+/** POST /v1/events */
+export const PostEventsBody = z.object({ events: z.array(NewEvent).min(1).max(500) });
+export type PostEventsResult = {
+  results: Array<
+    | { id: string; status: "accepted" | "duplicate"; seq: number }
+    | { id: string; status: "rejected"; error: string }
+  >;
+};
+
+/** GET /v1/events?after=<seq>&limit=<n> */
+export type GetEventsResult = { events: StoredEvent[]; last_seq: number; has_more: boolean };
+
+/** GET /v1/snapshot: current state, for a fresh device; then sync from `seq`. */
+export type Todo = z.infer<typeof TodoFields> & {
+  todo_id: string;
+  done: boolean;
+  created_at: string;
+  updated_at: string;
+};
+export type OutboxItem = z.infer<(typeof HubPayloads)["outbox.created"]> & {
+  created_at: string;
+  acked_at: string | null;
+  acked_by: string | null;
+  snoozed_until: string | null;
+};
+export type Snapshot = {
+  seq: number;
+  todos: Todo[];
+  pet_profile: z.infer<typeof PetProfileFields>;
+  outbox: OutboxItem[]; // un-acked items only
+};
+
+// ---------------------------------------------------------------- WebSocket
+
+/** Client -> hub frames. First frame must be `hello`. */
+export const WsClientFrame = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("hello"), token: z.string(), after: z.number().int().min(0) }),
+  z.object({ type: z.literal("ping") }),
+]);
+export type WsClientFrame = z.infer<typeof WsClientFrame>;
+
+/** Hub -> client frames. */
+export type WsHubFrame =
+  | { type: "welcome"; device_id: string; protocol: number }
+  | { type: "event"; event: StoredEvent }
+  | { type: "caught_up"; seq: number }
+  | { type: "pong" }
+  | { type: "error"; error: string };

@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - apps/*
+
+# allow esbuild (used by tsx/vitest) to run its install check
+onlyBuiltDependencies:
+  - esbuild

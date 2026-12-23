@@ -1,0 +1,95 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+
+// Each entry runs once, in order; the index is the schema version.
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE devices (
+    device_id    TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    created_at   TEXT NOT NULL,
+    last_seen_at TEXT,
+    revoked_at   TEXT
+  );
+
+  -- Append-only log. seq is the sync cursor; id is the client's idempotency key.
+  CREATE TABLE events (
+    seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+    id          TEXT NOT NULL UNIQUE,
+    type        TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    device_id   TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    received_at TEXT NOT NULL
+  );
+  CREATE INDEX events_type ON events(type, seq);
+
+  -- Projections, rebuilt from events if ever needed.
+  CREATE TABLE todos (
+    todo_id    TEXT PRIMARY KEY,
+    title      TEXT NOT NULL,
+    notes      TEXT,
+    due_at     TEXT,
+    priority   TEXT NOT NULL DEFAULT 'normal',
+    tags       TEXT NOT NULL DEFAULT '[]',
+    done       INTEGER NOT NULL DEFAULT 0,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE pet_profile (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL,
+    updated_seq INTEGER NOT NULL
+  );
+
+  CREATE TABLE outbox (
+    outbox_id     TEXT PRIMARY KEY,
+    kind          TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    body          TEXT,
+    priority      TEXT NOT NULL,
+    ref           TEXT,
+    created_at    TEXT NOT NULL,
+    acked_at      TEXT,
+    acked_by      TEXT,
+    snoozed_until TEXT
+  );
+  `,
+];
+
+export type Db = DatabaseSync;
+
+export function openDb(path: string): Db {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  migrate(db);
+  return db;
+}
+
+function migrate(db: Db) {
+  const current = Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    tx(db, () => {
+      db.exec(MIGRATIONS[v]!);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+}
+
+/** Run fn in a transaction (node:sqlite has no helper for this). */
+export function tx<T>(db: Db, fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const out = fn();
+    db.exec("COMMIT");
+    return out;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}

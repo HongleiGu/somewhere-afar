@@ -1,0 +1,7 @@
+# Keep LF everywhere: scripts run inside Linux containers.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.glb binary
+*.vrm binary

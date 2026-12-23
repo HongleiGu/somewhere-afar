@@ -19,3 +19,4 @@ kanban/.obsidian/
 
 # local runtime data (spikes, agent state)
 spikes/*/data/
+apps/*/data/

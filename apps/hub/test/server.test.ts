@@ -1,0 +1,124 @@
+import { randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import type { FastifyInstance } from "fastify";
+import type { WsHubFrame } from "@afar/protocol";
+import { openDb } from "../src/db.ts";
+import { addDevice, revokeDevice } from "../src/devices.ts";
+import { buildServer } from "../src/server.ts";
+import { Store } from "../src/store.ts";
+
+let store: Store;
+let app: FastifyInstance;
+let token: string;
+let url: string;
+
+const ev = (type: string, payload: unknown) => ({ id: randomUUID(), type, payload, created_at: new Date().toISOString() });
+
+beforeEach(async () => {
+  store = new Store(openDb(":memory:"));
+  token = addDevice(store.db, "laptop").token;
+  app = await buildServer(store, { helloTimeoutMs: 300 });
+  await app.listen({ host: "127.0.0.1", port: 0 });
+  url = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+});
+afterEach(async () => {
+  await app.close();
+});
+
+const auth = () => ({ authorization: `Bearer ${token}` });
+
+describe("HTTP", () => {
+  it("health is public, /v1 needs a valid token", async () => {
+    expect((await app.inject({ url: "/health" })).statusCode).toBe(200);
+    expect((await app.inject({ url: "/v1/snapshot" })).statusCode).toBe(401);
+    expect((await app.inject({ url: "/v1/snapshot", headers: { authorization: "Bearer nope" } })).statusCode).toBe(401);
+    expect((await app.inject({ url: "/v1/snapshot", headers: auth() })).statusCode).toBe(200);
+    revokeDevice(store.db, "laptop");
+    expect((await app.inject({ url: "/v1/snapshot", headers: auth() })).statusCode).toBe(401);
+  });
+
+  it("posts events, then catches up and snapshots", async () => {
+    const post = await app.inject({
+      method: "POST", url: "/v1/events", headers: auth(),
+      payload: { events: [ev("todo.created", { todo_id: "t1", title: "Hub tests" })] },
+    });
+    expect(post.statusCode).toBe(200);
+    expect(post.json().results[0]).toMatchObject({ status: "accepted", seq: 1 });
+
+    const events = (await app.inject({ url: "/v1/events?after=0", headers: auth() })).json();
+    expect(events.events[0]).toMatchObject({ seq: 1, type: "todo.created" });
+    expect(events.events[0].device_id).toBe((await app.inject({ url: "/v1/me", headers: auth() })).json().device_id);
+
+    const snap = (await app.inject({ url: "/v1/snapshot", headers: auth() })).json();
+    expect(snap.seq).toBe(1);
+    expect(snap.todos[0].title).toBe("Hub tests");
+  });
+
+  it("rejects malformed bodies and queries", async () => {
+    const bad = await app.inject({ method: "POST", url: "/v1/events", headers: auth(), payload: { events: [{ id: "x" }] } });
+    expect(bad.statusCode).toBe(400);
+    expect((await app.inject({ url: "/v1/events?after=-1", headers: auth() })).statusCode).toBe(400);
+  });
+});
+
+/** Open a socket and collect frames; resolves helpers to wait for frames. */
+function connect() {
+  const ws = new WebSocket(`ws://${url}/v1/ws`);
+  const frames: WsHubFrame[] = [];
+  const waiters: Array<() => void> = [];
+  ws.on("message", (raw) => {
+    frames.push(JSON.parse(String(raw)));
+    waiters.splice(0).forEach((w) => w());
+  });
+  const until = (pred: (f: WsHubFrame[]) => boolean, ms = 2000) =>
+    new Promise<WsHubFrame[]>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`timeout; got ${JSON.stringify(frames)}`)), ms);
+      const check = () => (pred(frames) ? (clearTimeout(t), resolve(frames)) : waiters.push(check));
+      check();
+    });
+  const open = new Promise<void>((r) => ws.on("open", () => r()));
+  const closed = new Promise<number>((r) => ws.on("close", (code) => r(code)));
+  return { ws, frames, until, open, closed };
+}
+
+describe("WebSocket live sync", () => {
+  it("sends backlog after the cursor, caught_up, then live events once each", async () => {
+    store.appendClient("x", [
+      ev("todo.created", { todo_id: "a", title: "1" }),
+      ev("todo.created", { todo_id: "b", title: "2" }),
+    ]);
+    const c = connect();
+    await c.open;
+    c.ws.send(JSON.stringify({ type: "hello", token, after: 1 }));
+    await c.until((f) => f.some((x) => x.type === "caught_up"));
+    store.emit("digest.ready", { digest_id: "d1", date: "2026-12-23", title: "Paper scout" });
+    await c.until((f) => f.filter((x) => x.type === "event").length === 2);
+
+    expect(c.frames.map((f) => (f.type === "event" ? `event:${f.event.seq}` : f.type))).toEqual([
+      "welcome", "event:2", "caught_up", "event:3",
+    ]);
+    c.ws.close();
+  });
+
+  it("closes on a bad token or no hello", async () => {
+    const bad = connect();
+    await bad.open;
+    bad.ws.send(JSON.stringify({ type: "hello", token: "nope", after: 0 }));
+    expect(await bad.closed).toBe(4003);
+
+    const silent = connect();
+    await silent.open;
+    expect(await silent.closed).toBe(4001);
+  });
+
+  it("answers ping", async () => {
+    const c = connect();
+    await c.open;
+    c.ws.send(JSON.stringify({ type: "hello", token, after: 0 }));
+    c.ws.send(JSON.stringify({ type: "ping" }));
+    await c.until((f) => f.some((x) => x.type === "pong"));
+    c.ws.close();
+  });
+});
