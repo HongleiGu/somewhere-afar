@@ -64,7 +64,7 @@
       "updatedAt": "2026-12-22T15:19:52Z"
     },
     {
-      "status": "Backlog",
+      "status": "In Progress",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 4,
@@ -76,8 +76,8 @@
       ],
       "assignees": [],
       "milestone": null,
-      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [ ] SQLite store: todos, schedule_cache, digest_items, ideas, events, pet_profile, outbox, devices\n- [ ] Append-only event log with client-generated IDs (safe retries)\n- [ ] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [ ] Outbox with per-message ack; ack on one device cancels others\n- [ ] Scheduler hooks: 07:30 paper scout, evening plan, reminders, weekly review\n- [ ] Bind to tailnet address / localhost only\n",
-      "updatedAt": "2026-12-22T15:19:55Z"
+      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [x] SQLite store: events, todos, pet_profile, outbox, devices\n- [ ] SQLite store: digest_items, ideas, schedule_cache (with the scheduler)\n- [x] Append-only event log with client-generated IDs (safe retries)\n- [x] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [x] Outbox with per-message ack; ack on one device cancels others\n- [ ] Scheduler hooks: 07:30 paper scout, evening plan, reminders, weekly review\n- [ ] Bind to tailnet address / localhost only",
+      "updatedAt": "2026-12-23T15:47:22Z"
     },
     {
       "status": "Backlog",
