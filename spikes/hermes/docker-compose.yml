@@ -1,0 +1,26 @@
+# Spike for issue #1: Hermes Agent as Cherry's brain.
+# Local only: API published on 127.0.0.1. No docker.sock mount — the
+# container itself is the sandbox (terminal.backend: local inside it).
+#
+# Run from this folder with the repo-root .env (Compose otherwise only reads
+# a .env next to this file):
+#   docker compose --env-file ../../.env up -d
+name: hermes-spike
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:stable
+    command: gateway run
+    restart: unless-stopped
+    env_file: ../../.env          # OPENROUTER_API_KEY, HERMES_API_KEY
+    environment:
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: 0.0.0.0     # inside the container; host side is loopback below
+      API_SERVER_PORT: "8642"
+      API_SERVER_KEY: ${HERMES_API_KEY:?set HERMES_API_KEY in .env}
+    volumes:
+      - ./data:/opt/data           # config.yaml, memories, skills, cron output (gitignored)
+    ports:
+      - "127.0.0.1:8642:8642"
+    shm_size: 1g
+    mem_limit: 2g
