@@ -29,6 +29,9 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.8
         version: 11.3.8
+      croner:
+        specifier: ^11.2.0
+        version: 11.2.0
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -541,6 +544,10 @@ packages:
   cookie@2.0.2:
     resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==, tarball: https://registry.npmmirror.com/cookie/-/cookie-2.0.2.tgz}
     engines: {node: '>=22'}
+
+  croner@11.2.0:
+    resolution: {integrity: sha512-+Aq6/3KuXdJLKVS7sjykUMyqgfIOogCJwcaqhB/6QU/toTrOnEWNhr5EPblhms5Wx+rlOr63N9m7al6lQR0NrQ==, tarball: https://registry.npmmirror.com/croner/-/croner-11.2.0.tgz}
+    engines: {node: '>=18.0'}
 
   dequal@2.0.3:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==, tarball: https://registry.npmmirror.com/dequal/-/dequal-2.0.3.tgz}
@@ -1272,6 +1279,8 @@ snapshots:
   chai@6.3.0: {}
 
   cookie@2.0.2: {}
+
+  croner@11.2.0: {}
 
   dequal@2.0.3: {}
 

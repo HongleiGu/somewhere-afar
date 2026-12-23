@@ -15,7 +15,9 @@ pnpm test                       # all packages
 
 Environment: `HUB_HOST` (default `127.0.0.1`; on the VPS the tailnet IP, or keep
 loopback behind `tailscale serve`), `HUB_PORT` (8700), `HUB_DB` (`data/hub.db`),
-`HUB_LOG=0` to silence logs. Device admin: `pnpm hub device list | revoke <id-or-name>`.
+`HUB_LOG=0` to silence logs, `HUB_TZ` (schedules' time zone, `Europe/London`),
+`HERMES_URL` (`http://127.0.0.1:8642`) and `HERMES_API_KEY`. The npm scripts load the
+repo-root `.env`. Device admin: `pnpm hub device list | revoke <id-or-name>`.
 
 ## Model
 
@@ -41,14 +43,37 @@ Everything that changes state is an **event** (`packages/protocol`):
 | `GET /v1/events?after=N&limit=M` | Catch-up page: `{events, last_seq, has_more}` |
 | `GET /v1/snapshot` | Current todos, pet profile, open outbox, and the `seq` to sync from |
 | `GET /v1/me` | The calling device |
+| `GET /v1/jobs` | Schedules with `next_at` and their last run |
+| `POST /v1/jobs/:name/run` | Run a schedule now (202, `{job_run_id}`) |
+| `GET /v1/digests?limit=N` | Digests, newest first (no body) |
+| `GET /v1/digests/:id` | One digest with `body_md` |
 | `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`. |
 
 A new device: `GET /v1/snapshot`, then open the WebSocket with `after = snapshot.seq`.
 A returning device: open the WebSocket with its last seen `seq` (or page `GET /v1/events`).
 
+## Scheduler
+
+Schedules live in `apps/hub/src/schedules.ts` (cron + time zone, so 07:30 stays 07:30
+across UK summer time). Only `paper_scout` is enabled; `evening_plan` and
+`weekly_review` wait for their skills.
+
+- Every 30 s the hub looks at each schedule's most recent slot. A slot is stored once
+  in `job_runs` (unique per schedule, slot and attempt), so restarts and overlapping
+  ticks cannot fire it twice.
+- Late but within `graceMinutes` (6 h for the scout): runs once as `catch_up`.
+  Later than that: recorded as `missed`, nothing is sent. No pile-up of stale digests.
+- A run goes to Hermes `POST /v1/runs` (the job_run_id is the idempotency key).
+  Tool calls become `job.progress` events (max 50 per run) for the pet's Thinking state.
+- Completed output → `digests` row, `digest.ready`, an `outbox.created` notice and
+  `job.finished`. Output `[SILENT]` → `job.finished` only.
+- Failure → one retry after 5 min; if that fails too (or a manual run fails), a
+  low-priority `job` notice. On restart, runs left `running` are finished from
+  Hermes's final state; runs that never reached Hermes are failed and retried.
+- Missed notices need no extra store (no Redis): the outbox keeps every un-acked
+  item, and devices get them on their next sync.
+
 ## Next
 
-- Scheduler (07:30 paper scout, evening plan, weekly review) firing Hermes `POST /v1/runs`,
-  turning run events into `job.*`, storing the digest and emitting `digest.ready` +
-  `outbox.created` (decision 0001, option A).
 - Notifier: escalation (pet bubble → toast → ntfy push), quiet hours, daily cap.
+- `ideas` table (structured research directions from digests).

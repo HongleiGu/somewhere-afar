@@ -9,6 +9,7 @@ import {
   type WsHubFrame,
 } from "@afar/protocol";
 import { authenticate, bearer, type Device } from "./devices.ts";
+import type { Scheduler } from "./scheduler.ts";
 import type { Store } from "./store.ts";
 
 declare module "fastify" {
@@ -17,7 +18,7 @@ declare module "fastify" {
   }
 }
 
-export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number };
+export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number; scheduler?: Scheduler };
 
 export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
@@ -53,6 +54,24 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
     v1.get("/snapshot", async () => store.snapshot());
 
     v1.get("/me", async (req) => req.device);
+
+    const scheduler = opts.scheduler;
+    if (scheduler) {
+      v1.get("/jobs", async () => ({ jobs: scheduler.jobs() }));
+      v1.post<{ Params: { name: string } }>("/jobs/:name/run", async (req, reply) => {
+        if (!scheduler.schedules.some((s) => s.name === req.params.name)) {
+          return reply.code(404).send({ error: "unknown job" });
+        }
+        return reply.code(202).send({ job_run_id: scheduler.runNow(req.params.name) });
+      });
+      v1.get<{ Querystring: { limit?: string } }>("/digests", async (req) => ({
+        digests: scheduler.digests(Math.min(Number(req.query.limit ?? 30) || 30, 200)),
+      }));
+      v1.get<{ Params: { id: string } }>("/digests/:id", async (req, reply) => {
+        const d = scheduler.digest(req.params.id);
+        return d ?? reply.code(404).send({ error: "no such digest" });
+      });
+    }
 
     v1.get("/ws", { websocket: true }, (socket) => liveSync(socket, store, opts.helloTimeoutMs ?? 5000));
   }, { prefix: "/v1" });

@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
-    "device": "tsx src/cli.ts device",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "device": "tsx --env-file-if-exists=../../.env src/cli.ts device",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "dependencies": {
     "@afar/protocol": "workspace:*",
     "@fastify/websocket": "^11.3.8",
+    "croner": "^11.2.0",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   },

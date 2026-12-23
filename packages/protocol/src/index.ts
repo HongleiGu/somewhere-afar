@@ -147,6 +147,40 @@ export type Snapshot = {
   outbox: OutboxItem[]; // un-acked items only
 };
 
+// ---------------------------------------------------------------- jobs & digests
+
+/** GET /v1/digests (list, newest first; body omitted) and GET /v1/digests/:id */
+export type Digest = {
+  digest_id: string;
+  kind: string;
+  date: string;
+  title: string;
+  body_md?: string;
+  created_at: string;
+};
+
+export type JobRunStatus = "pending" | "running" | "completed" | "silent" | "failed" | "missed";
+
+/** GET /v1/jobs: each schedule with its next slot and last run. POST /v1/jobs/:name/run starts one now. */
+export type JobInfo = {
+  name: string;
+  kind: string;
+  title: string;
+  cron: string;
+  timezone: string;
+  enabled: boolean;
+  next_at: string | null;
+  last_run: {
+    job_run_id: string;
+    slot_at: string;
+    trigger: string;
+    status: JobRunStatus;
+    started_at: string | null;
+    finished_at: string | null;
+    error: string | null;
+  } | null;
+};
+
 // ---------------------------------------------------------------- WebSocket
 
 /** Client -> hub frames. First frame must be `hello`. */

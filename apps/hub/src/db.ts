@@ -59,6 +59,39 @@ const MIGRATIONS: string[] = [
     snoozed_until TEXT
   );
   `,
+  `
+  -- One row per (schedule, planned slot): the UNIQUE key is what stops double firing.
+  -- Manual runs use their request time as the slot.
+  CREATE TABLE job_runs (
+    job_run_id    TEXT PRIMARY KEY,
+    schedule      TEXT NOT NULL,
+    kind          TEXT NOT NULL,
+    slot_at       TEXT NOT NULL,
+    trigger       TEXT NOT NULL,            -- scheduled | catch_up | manual | retry
+    status        TEXT NOT NULL,            -- pending | running | completed | silent | failed | missed
+    attempt       INTEGER NOT NULL DEFAULT 1,
+    hermes_run_id TEXT,
+    started_at    TEXT,
+    finished_at   TEXT,
+    output        TEXT,
+    usage         TEXT,
+    error         TEXT,
+    retry_at      TEXT,
+    UNIQUE (schedule, slot_at, attempt)
+  );
+  CREATE INDEX job_runs_status ON job_runs(status);
+
+  CREATE TABLE digests (
+    digest_id  TEXT PRIMARY KEY,
+    kind       TEXT NOT NULL,
+    date       TEXT NOT NULL,              -- hub-local date, YYYY-MM-DD
+    title      TEXT NOT NULL,
+    body_md    TEXT NOT NULL,
+    job_run_id TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX digests_date ON digests(date DESC);
+  `,
 ];
 
 export type Db = DatabaseSync;
