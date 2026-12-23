@@ -1,6 +1,6 @@
 # 0001 — Brain: Hermes Agent
 
-- Status: **accepted** (spike 2026-12-23, issue #1; paper-scout cost check still open)
+- Status: **accepted** (spike 2026-12-23, issue #1)
 - Date: 2026-12-22, updated 2026-12-23
 
 ## Context
@@ -72,7 +72,16 @@ The image's default model is `anthropic/claude-opus-4.6`: always set `model.defa
 - [x] **Approvals.** Smart mode flagged `rm -rf` and auto-approved it; no
   `approval.request` reached the client. The hub must still handle `approval.request`
   and we should add `approvals.deny` rules for commands never allowed.
-- [ ] Write a fresh paper-scout skill and measure cost per digest.
+- [x] **paper-scout skill.** Marketplace checked first: only the official `arxiv` search
+  skill is worth using; community digest skills were trending-only, unfinished, or
+  shipped code that routes papers to a third-party LLM; ARIS research skills depend on
+  Claude Code/Codex plumbing. Wrote our own in `brain/skills/paper-scout/` (mounted
+  read-only into Hermes): `fetch_candidates.py` (arXiv per interest + HF daily papers,
+  whole-word matching, round-robin across interests, seen-list) and `novelty.py`
+  (arXiv all-phrases search with relaxation, then OpenAlex). Full run via `/v1/runs`:
+  ~3 min, ~13 tool calls, 195k in / 3.9k out tokens ≈ **$0.004 per digest**. Output
+  quality good (5 papers, 3 directions with prior work). OpenAlex returned 429 on two
+  checks without a key: add `OPENALEX_API_KEY` (free) or pace calls.
 
 ## Sources
 

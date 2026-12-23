@@ -20,6 +20,7 @@ services:
       API_SERVER_KEY: ${HERMES_API_KEY:?set HERMES_API_KEY in .env}
     volumes:
       - ./data:/opt/data           # config.yaml, memories, skills, cron output (gitignored)
+      - ../../brain/skills:/opt/data/skills/cherry:ro   # our own skills, versioned in the repo
     ports:
       - "127.0.0.1:8642:8642"
     shm_size: 1g
