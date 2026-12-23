@@ -23,7 +23,6 @@ kanban-plugin: board
 
 ## In Progress
 
-- [ ] [#1 Choose the brain: Hermes Agent or OpenClaw, and how it plugs into the hub](https://github.com/HongleiGu/somewhere-afar/issues/1) #area-brain #type-decision
 - [ ] [#2 Kanban: GitHub Project + Obsidian backup workflow](https://github.com/HongleiGu/somewhere-afar/issues/2) #area-infra
 
 
@@ -34,6 +33,7 @@ kanban-plugin: board
 ## Done
 
 **Complete**
+- [x] [#1 Choose the brain: Hermes Agent or OpenClaw, and how it plugs into the hub](https://github.com/HongleiGu/somewhere-afar/issues/1) #area-brain #type-decision
 
 
 

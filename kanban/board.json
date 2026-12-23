@@ -15,12 +15,12 @@
   ],
   "items": [
     {
-      "status": "In Progress",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 1,
       "title": "Choose the brain: Hermes Agent or OpenClaw, and how it plugs into the hub",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/1",
       "labels": [
         "area: brain",
@@ -29,7 +29,7 @@
       "assignees": [],
       "milestone": null,
       "body": "Pick the agent framework that becomes Cherry's brain, reusing as much of it as possible instead of building our own agent loop.\n\nCandidates: **Hermes Agent** (leaned toward for research work and pet clients) and **OpenClaw** (largest skill ecosystem, security caveats; existing Docker setup in the `openclaw` project).\n\nQuestions to settle:\n- [ ] What each already gives us: tool use, skills, memory, cron/scheduling, chat API, multi-client sessions\n- [ ] How the hub talks to it (HTTP/WS API, gateway, or embedding) and how much of the hub it can replace (scheduler? store? notifier?)\n- [ ] OpenRouter as the model provider; key stays a secret\n- [ ] Sandboxing for shell/file tools on the VPS\n- [ ] Licence of each\n\nOutcome: a short decision note in `docs/` and the hub issue updated to match.\n",
-      "updatedAt": "2026-12-22T23:23:57Z"
+      "updatedAt": "2026-12-23T15:39:44Z"
     },
     {
       "status": "In Progress",
