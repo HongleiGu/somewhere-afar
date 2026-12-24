@@ -81,9 +81,9 @@ describe("projections", () => {
 
   it("pet profile is last-writer-wins per field", () => {
     const s = fresh();
-    s.appendClient("laptop", [ev("pet_profile.updated", { fields: { name: "Cherry", daily_nudge_cap: 5 } })]);
-    s.appendClient("phone", [ev("pet_profile.updated", { fields: { daily_nudge_cap: 3 } })]);
-    expect(s.snapshot().pet_profile).toEqual({ name: "Cherry", daily_nudge_cap: 3 });
+    s.appendClient("laptop", [ev("pet_profile.updated", { fields: { name: "Cherry" } })]);
+    s.appendClient("phone", [ev("pet_profile.updated", { fields: { name: "Cherry Blossom" } })]);
+    expect(s.snapshot().pet_profile).toEqual({ name: "Cherry Blossom" });
   });
 
   it("first ack wins and removes the item from every device's snapshot", () => {

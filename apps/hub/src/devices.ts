@@ -26,6 +26,11 @@ export function authenticate(db: Db, token: string | undefined): Device | null {
   return { ...row };
 }
 
+/** Presence heartbeat: the user is actively using this device. */
+export function markActive(db: Db, deviceId: string, at: Date = new Date()) {
+  db.prepare("UPDATE devices SET last_active_at = ? WHERE device_id = ?").run(at.toISOString(), deviceId);
+}
+
 export function listDevices(db: Db): Array<Device & { revoked_at: string | null }> {
   return db
     .prepare("SELECT device_id, name, created_at, last_seen_at, revoked_at FROM devices ORDER BY created_at")

@@ -15,7 +15,9 @@ export type Schedule = {
   makesDigest: boolean;
 };
 
-const TZ = process.env.HUB_TZ ?? "Europe/London";
+import { config } from "./config.ts";
+
+const TZ = config.timezone;
 
 export const SCHEDULES: Schedule[] = [
   {

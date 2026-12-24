@@ -31,7 +31,8 @@ Everything that changes state is an **event** (`packages/protocol`):
 - Client events: `todo.created|updated|completed|reopened|deleted`,
   `pet_profile.updated` (last writer wins per field), `outbox.acked` (first ack wins
   and clears the item on every device), `outbox.snoozed`, `user.focus_started|ended`.
-- Hub-only events: `outbox.created`, `job.started|progress|finished`, `digest.ready`.
+- Hub-only events: `outbox.created`, `outbox.delivered`, `job.started|progress|finished`,
+  `digest.ready`.
   Clients posting these are rejected.
 
 ## API (all `/v1` routes need `Authorization: Bearer <device token>`)
@@ -43,11 +44,14 @@ Everything that changes state is an **event** (`packages/protocol`):
 | `GET /v1/events?after=N&limit=M` | Catch-up page: `{events, last_seq, has_more}` |
 | `GET /v1/snapshot` | Current todos, pet profile, open outbox, and the `seq` to sync from |
 | `GET /v1/me` | The calling device |
+| `POST /v1/presence` | Heartbeat: the user is active on this device (204) |
+| `GET /v1/notifier` | `{present, last_active_at, focus, quiet, push}` |
+| `POST /v1/notifier/test` | Send a test push now (204, or 502 with the reason) |
 | `GET /v1/jobs` | Schedules with `next_at` and their last run |
 | `POST /v1/jobs/:name/run` | Run a schedule now (202, `{job_run_id}`) |
 | `GET /v1/digests?limit=N` | Digests, newest first (no body) |
 | `GET /v1/digests/:id` | One digest with `body_md` |
-| `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`. |
+| `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`; `active` = presence heartbeat. |
 
 A new device: `GET /v1/snapshot`, then open the WebSocket with `after = snapshot.seq`.
 A returning device: open the WebSocket with its last seen `seq` (or page `GET /v1/events`).
@@ -73,7 +77,40 @@ across UK summer time). Only `paper_scout` is enabled; `evening_plan` and
 - Missed notices need no extra store (no Redis): the outbox keeps every un-acked
   item, and devices get them on their next sync.
 
+## Notifier
+
+Decides how loudly to surface each open outbox item, like a chat app with a desktop client.
+Settings are environment variables (repo-root `.env`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NTFY_TOPIC` | (empty = push off) | ntfy topic. On ntfy.sh anyone who knows it can read it: make it long and random |
+| `NTFY_URL` | `https://ntfy.sh` | Switch to the self-hosted server on the VPS later |
+| `NTFY_TOKEN` | | Access token, for a self-hosted server with auth |
+| `NOTIFY_QUIET` | `23:00-08:00` | Quiet hours in `HUB_TZ`, or `off` |
+| `NOTIFY_PRESENCE_MINUTES` | 7 | How long after a heartbeat you count as "here" |
+| `NOTIFY_BATCH_SECONDS` | 120 | Pushes in this window become one push |
+| `NOTIFY_URGENT_ESCALATE_MINUTES` | 10 | Urgent toast not acked → push too |
+| `NOTIFY_URGENT_REPEAT_MINUTES` | 30 | Urgent push not acked → once more |
+| `NOTIFY_CLICK_URL` | | Opened when a push is tapped (the PWA, later) |
+
+- **Presence**: clients send a heartbeat (`POST /v1/presence` or the WS `active` frame) on
+  the first input after idle and then at most every 5 min while the user is active.
+  Being connected is not enough.
+- **Here** → `outbox.delivered {channel:"device"}`: the client shows a toast; the phone
+  stays quiet. **Away** → one ntfy push (bursts batched), then `outbox.delivered {channel:"push"}`.
+  A toast with no heartbeat after it, once you're away, is pushed too (you'd already left).
+- **Quiet hours** hold pushes until they end; a toast on a laptop you are using still shows.
+  **Focus** holds everything but urgent. **Low** items are never toasted or pushed.
+- **Urgent** skips batching and quiet hours, escalates from toast to push after 10 min
+  and is pushed at most twice.
+- An **ack** on any device stops delivery; a **snooze** clears the delivery marks, so the
+  item is delivered again when the snooze ends.
+- Pushes carry titles only (ntfy.sh can read them); bodies stay on the hub. No daily cap:
+  ntfy is free, and batching keeps a chatty job from buzzing the phone repeatedly.
+- A push is recorded after ntfy accepts it; a failed push retries a minute later.
+
 ## Next
 
-- Notifier: escalation (pet bubble → toast → ntfy push), quiet hours, daily cap.
+- Self-hosted ntfy on the VPS, reachable only over the tailnet.
 - `ideas` table (structured research directions from digests).

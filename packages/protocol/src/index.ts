@@ -22,12 +22,10 @@ export const TodoFields = z.object({
   tags: z.array(z.string().max(50)).max(20).optional(),
 });
 
+// Notification settings (quiet hours etc.) live in the hub's .env, not here.
 export const PetProfileFields = z
   .object({
     name: z.string().min(1).max(50),
-    quiet_start: z.string().regex(/^\d{2}:\d{2}$/), // "23:00", hub-local time
-    quiet_end: z.string().regex(/^\d{2}:\d{2}$/),
-    daily_nudge_cap: z.number().int().min(0).max(50),
   })
   .partial();
 
@@ -55,6 +53,8 @@ export const HubPayloads = {
     priority: z.enum(["low", "normal", "urgent"]),
     ref: z.string().max(200).optional(), // e.g. "digest:2026-12-23"
   }),
+  /** The notifier showed an outbox item: "device" = toast on an active client, "push" = phone (ntfy). */
+  "outbox.delivered": z.object({ outbox_id: id, channel: z.enum(["device", "push"]) }),
   "job.started": z.object({ job_id: id, kind: z.string().max(50), title }),
   "job.progress": z.object({ job_id: id, tool: z.string().max(100), preview: z.string().max(300).optional() }),
   "job.finished": z.object({
@@ -139,6 +139,8 @@ export type OutboxItem = z.infer<(typeof HubPayloads)["outbox.created"]> & {
   acked_at: string | null;
   acked_by: string | null;
   snoozed_until: string | null;
+  notified_at: string | null; // toasted on an active device
+  pushed_at: string | null; // pushed to the phone
 };
 export type Snapshot = {
   seq: number;
@@ -148,6 +150,15 @@ export type Snapshot = {
 };
 
 // ---------------------------------------------------------------- jobs & digests
+
+/** GET /v1/notifier: what the notifier currently thinks. */
+export type NotifierStatus = {
+  present: boolean;
+  last_active_at: string | null;
+  focus: boolean;
+  quiet: boolean;
+  push: "ntfy" | "off";
+};
 
 /** GET /v1/digests (list, newest first; body omitted) and GET /v1/digests/:id */
 export type Digest = {
@@ -187,6 +198,8 @@ export type JobInfo = {
 export const WsClientFrame = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hello"), token: z.string(), after: z.number().int().min(0) }),
   z.object({ type: z.literal("ping") }),
+  /** Presence heartbeat: send on the first input after idle, then at most every 5 min while the user is active. */
+  z.object({ type: z.literal("active") }),
 ]);
 export type WsClientFrame = z.infer<typeof WsClientFrame>;
 

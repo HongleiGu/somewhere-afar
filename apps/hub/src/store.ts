@@ -182,9 +182,15 @@ export class Store {
       }
       case "outbox.snoozed": {
         const { outbox_id, until } = e.payload as PayloadOf<"outbox.snoozed">;
-        db.prepare("UPDATE outbox SET snoozed_until = ? WHERE outbox_id = ? AND acked_at IS NULL").run(
-          until, outbox_id,
-        );
+        db.prepare(
+          "UPDATE outbox SET snoozed_until = ?, notified_at = NULL, pushed_at = NULL WHERE outbox_id = ? AND acked_at IS NULL",
+        ).run(until, outbox_id);
+        break;
+      }
+      case "outbox.delivered": {
+        const { outbox_id, channel } = e.payload as PayloadOf<"outbox.delivered">;
+        if (channel === "device") db.prepare("UPDATE outbox SET notified_at = ? WHERE outbox_id = ?").run(at, outbox_id);
+        else db.prepare("UPDATE outbox SET pushed_at = ?, push_count = push_count + 1 WHERE outbox_id = ?").run(at, outbox_id);
         break;
       }
       default:
@@ -236,5 +242,7 @@ function toOutbox(r: Row): OutboxItem {
     acked_at: (r.acked_at as string | null) ?? null,
     acked_by: (r.acked_by as string | null) ?? null,
     snoozed_until: (r.snoozed_until as string | null) ?? null,
+    notified_at: (r.notified_at as string | null) ?? null,
+    pushed_at: (r.pushed_at as string | null) ?? null,
   };
 }

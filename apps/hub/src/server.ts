@@ -8,7 +8,8 @@ import {
   type StoredEvent,
   type WsHubFrame,
 } from "@afar/protocol";
-import { authenticate, bearer, type Device } from "./devices.ts";
+import { authenticate, bearer, markActive, type Device } from "./devices.ts";
+import type { Notifier } from "./notifier.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { Store } from "./store.ts";
 
@@ -18,7 +19,7 @@ declare module "fastify" {
   }
 }
 
-export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number; scheduler?: Scheduler };
+export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number; scheduler?: Scheduler; notifier?: Notifier };
 
 export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
@@ -54,6 +55,25 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
     v1.get("/snapshot", async () => store.snapshot());
 
     v1.get("/me", async (req) => req.device);
+
+    // Presence heartbeat (same as the WS `active` frame): first input after idle, then every <= 5 min.
+    v1.post("/presence", async (req, reply) => {
+      markActive(store.db, req.device.device_id);
+      return reply.code(204).send();
+    });
+
+    const notifier = opts.notifier;
+    if (notifier) {
+      v1.get("/notifier", async () => notifier.status());
+      v1.post("/notifier/test", async (_req, reply) => {
+        try {
+          await notifier.test();
+          return reply.code(204).send();
+        } catch (e) {
+          return reply.code(502).send({ error: String(e instanceof Error ? e.message : e) });
+        }
+      });
+    }
 
     const scheduler = opts.scheduler;
     if (scheduler) {
@@ -106,6 +126,11 @@ function liveSync(socket: WebSocket, store: Store, helloTimeoutMs: number) {
       return;
     }
     if (frame.type === "ping") return send({ type: "pong" });
+    if (frame.type === "active") {
+      if (device) markActive(store.db, device.device_id);
+      else send({ type: "error", error: "say hello first" });
+      return;
+    }
     if (device) return send({ type: "error", error: "already said hello" });
 
     device = authenticate(store.db, frame.token);

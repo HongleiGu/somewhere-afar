@@ -122,3 +122,33 @@ describe("WebSocket live sync", () => {
     c.ws.close();
   });
 });
+
+describe("presence", () => {
+  const lastActive = () =>
+    (store.db.prepare("SELECT last_active_at FROM devices WHERE name = 'laptop'").get() as { last_active_at: string | null })
+      .last_active_at;
+
+  it("POST /v1/presence records activity", async () => {
+    expect(lastActive()).toBeNull();
+    const r = await app.inject({ method: "POST", url: "/v1/presence", headers: auth() });
+    expect(r.statusCode).toBe(204);
+    expect(lastActive()).toBeTruthy();
+  });
+
+  it("the WS active frame records activity after hello", async () => {
+    const ws = new WebSocket(`ws://${url}/v1/ws`);
+    await new Promise((ok) => ws.on("open", ok));
+    const frames: WsHubFrame[] = [];
+    ws.on("message", (m) => frames.push(JSON.parse(String(m))));
+    ws.send(JSON.stringify({ type: "active" }));
+    ws.send(JSON.stringify({ type: "hello", token, after: 0 }));
+    ws.send(JSON.stringify({ type: "active" }));
+    ws.send(JSON.stringify({ type: "ping" }));
+    await new Promise<void>((ok) => {
+      const iv = setInterval(() => frames.some((f) => f.type === "pong") && (clearInterval(iv), ok()), 10);
+    });
+    ws.close();
+    expect(frames[0]).toEqual({ type: "error", error: "say hello first" });
+    expect(lastActive()).toBeTruthy();
+  });
+});

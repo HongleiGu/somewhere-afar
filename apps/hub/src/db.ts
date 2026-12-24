@@ -92,6 +92,15 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX digests_date ON digests(date DESC);
   `,
+  `
+  -- Notifier state. notified_at/pushed_at come from outbox.delivered events and are
+  -- cleared by a snooze, so a snoozed item is delivered again when the snooze ends.
+  ALTER TABLE outbox ADD COLUMN notified_at TEXT;
+  ALTER TABLE outbox ADD COLUMN pushed_at TEXT;
+  ALTER TABLE outbox ADD COLUMN push_count INTEGER NOT NULL DEFAULT 0;
+  -- Last presence heartbeat (real user activity, not just a connection).
+  ALTER TABLE devices ADD COLUMN last_active_at TEXT;
+  `,
 ];
 
 export type Db = DatabaseSync;
