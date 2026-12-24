@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.ts";
 import { openDb } from "./db.ts";
@@ -20,11 +21,20 @@ const pusher = config.ntfy.topic ? new NtfyPusher(config.ntfy.url, config.ntfy.t
 const notifier = new Notifier(store, pusher, config.notify, {
   log: (msg, extra) => server?.log.info(extra ?? {}, msg),
 });
-server = await buildServer(store, { logger: config.logger, scheduler, notifier });
+server = await buildServer(store, {
+  logger: config.logger,
+  scheduler,
+  notifier,
+  clientDir: config.clientDir,
+  petSetDir: config.petSetDir,
+});
 
 await server.listen({ host: config.host, port: config.port });
 server.log.info({ db: config.dbPath, seq: store.lastSeq(), brain: brain ? config.hermesUrl : "none" }, "hub ready");
 if (!brain) server.log.warn("HERMES_API_KEY not set: scheduled jobs will fail and notify");
+const missing = (d: string | null) => !d || !existsSync(d);
+if (missing(config.clientDir)) server.log.warn(`no client at ${config.clientDir ?? "(off)"}: pnpm --filter @afar/client build`);
+if (missing(config.petSetDir)) server.log.warn(`no pet set at ${config.petSetDir ?? "(off)"}: set PET_SET_DIR (the app draws a stand-in)`);
 if (!pusher) server.log.warn("NTFY_TOPIC not set: phone push is off (device toasts still work)");
 await scheduler.start();
 await notifier.start();

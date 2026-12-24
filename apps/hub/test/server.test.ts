@@ -152,3 +152,41 @@ describe("presence", () => {
     expect(lastActive()).toBeTruthy();
   });
 });
+
+describe("static", () => {
+  it("serves the PWA at / and the pet set at /pet-set/, without shadowing the API", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const client = mkdtempSync(join(tmpdir(), "afar-client-"));
+    const outside = mkdtempSync(join(tmpdir(), "afar-"));
+    const pet = join(outside, "pet");
+    mkdirSync(pet);
+    writeFileSync(join(outside, "secret.txt"), "nope");
+    writeFileSync(join(client, "index.html"), "<!doctype html><title>Cherry</title>");
+    mkdirSync(join(client, "assets"));
+    writeFileSync(join(client, "assets", "app-abc123.js"), "1");
+    writeFileSync(join(pet, "manifest.json"), '{"set":"pet"}');
+    const s = await buildServer(store, { clientDir: client, petSetDir: pet });
+    const page = await s.inject({ url: "/" });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("Cherry");
+    expect(page.headers["cache-control"]).toBe("no-cache");
+    expect((await s.inject({ url: "/assets/app-abc123.js" })).headers["cache-control"]).toContain("immutable");
+    expect((await s.inject({ url: "/pet-set/manifest.json" })).json()).toEqual({ set: "pet" });
+    expect((await s.inject({ url: "/health" })).json().status).toBe("ok");
+    expect((await s.inject({ url: "/v1/snapshot" })).statusCode).toBe(401);
+    for (const url of ["/pet-set/..%2fsecret.txt", "/pet-set/%2e%2e/secret.txt", "/pet-set/..%5csecret.txt"]) {
+      const res = await s.inject({ url });
+      expect(res.body, url).not.toContain("nope");
+    }
+    await s.close();
+  });
+
+  it("runs API-only when the directories don't exist", async () => {
+    const s = await buildServer(store, { clientDir: "/nope/dist", petSetDir: null });
+    expect((await s.inject({ url: "/" })).statusCode).toBe(404);
+    expect((await s.inject({ url: "/health" })).statusCode).toBe(200);
+    await s.close();
+  });
+});

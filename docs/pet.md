@@ -42,7 +42,7 @@ pet.on("nudge", (n) => director.play("alert", n.at));
 pet.on("emote", (e) => director.play(e.name, e.at));
 // each animation frame:
 director.follow(pet.view(), now);
-const f = director.frame(now); // {clip, frame, dir, sheet, src: {x,y,w,h}, anchor, events}
+const f = director.frame(now); // {clip, frame, dir, sheet, src: {x,y,w,h}, anchor, ground, events}
 ctx.drawImage(sheets[f.sheet], f.src.x, f.src.y, f.src.w, f.src.h, x - f.anchor[0], y - f.anchor[1], f.src.w, f.src.h);
 ```
 
@@ -55,8 +55,20 @@ ctx.drawImage(sheets[f.sheet], f.src.x, f.src.y, f.src.w, f.src.h, x - f.anchor[
 
 Postures change only through their in-between clips; a one-shot always finishes first;
 an alert while sitting or asleep plays once the pet is up; emotes only happen standing.
-Click, drag and drop (`poke`, `pickup` → `dangle` → `fall` → `land`) belong to the client's
-window physics and come with the Windows client.
+
+The window owns position; the director owns the clip:
+
+| Window does | Call | Clips |
+|---|---|---|
+| slides the sprite at ~31 px/s | `walk(true / false, at)` | `walk` instead of `idle` |
+| click | `play("poke", at)` | `poke` |
+| pointer lifts her | `grab(at)` | `pickup` → `dangle`; `frame().anchor` is the scruff (`grab[frame]`), pin it to the cursor |
+| lets go | `release(at)` | `fall`; move her down yourself (`frame().ground` gives the feet) |
+| feet reach the floor | `land(at)` | `land` → whatever the state wants (e.g. `lie_down` again) |
+
+Grabbed while sitting or asleep, she snaps straight to `pickup`; state changes and alerts
+in the air wait until she has landed. `mode` is `free | held | falling`. The PWA's stage
+(`apps/client/src/pet/Stage.tsx`) is the reference: it also wanders along the floor when idle.
 
 ## Rules
 

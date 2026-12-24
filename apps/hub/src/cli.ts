@@ -13,6 +13,9 @@ switch (cmd) {
     const { device, token } = addDevice(db, arg);
     console.log(`device ${device.name} (${device.device_id})`);
     console.log(`token (shown once, store it in the client):\n${token}`);
+    // The fragment never reaches the server, so the token isn't logged anywhere by opening this.
+    const app = process.env.APP_URL ?? `http://${config.host === "0.0.0.0" ? "127.0.0.1" : config.host}:${config.port}`;
+    console.log(`or open this on the device to connect it (keep it private, like the token):\n${app}/#/connect/${token}`);
     break;
   }
   case "list":

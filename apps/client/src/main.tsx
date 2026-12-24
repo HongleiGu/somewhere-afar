@@ -1,0 +1,61 @@
+import { render } from "preact";
+import { registerSW } from "virtual:pwa-register";
+import type { PayloadOf } from "@afar/protocol";
+import { App } from "./App.tsx";
+import { sync } from "./store.ts";
+import { noteInput, toast } from "./notify.ts";
+import { loadPetSet, onNudge, startPet } from "./pet/live.ts";
+import "./styles.css";
+
+render(<App />, document.getElementById("app")!);
+registerSW({ immediate: true });
+
+// The pet restarts from the synced state whenever that state is reloaded wholesale, and
+// when the hub's quiet hours (which the pet follows) change.
+const set = loadPetSet();
+let quietKey = "";
+const quietOf = () => JSON.stringify([sync.notifier?.quiet_hours ?? null, sync.notifier?.timezone ?? null]);
+sync.onReset(async () => {
+  quietKey = quietOf();
+  startPet(sync, await set);
+});
+sync.onChange(async () => {
+  if (sync.signedIn && quietOf() !== quietKey) {
+    quietKey = quietOf();
+    startPet(sync, await set);
+  }
+});
+
+// Toasts: the hub says "show it on a device" (the user is here), this window shows it if
+// it's the one being used and isn't in front already. The pet's own todo nudges likewise.
+sync.onEvent((e, { live }) => {
+  if (!live || e.type !== "outbox.delivered") return;
+  const p = e.payload as PayloadOf<"outbox.delivered">;
+  const item = sync.view.outbox[p.outbox_id];
+  if (p.channel !== "device" || !item) return;
+  void toast(item.title, { tag: item.outbox_id, urgent: item.priority === "urgent", ...(item.body && { body: item.body }) });
+});
+onNudge((text, urgent) => void toast(sync.view.profile.name ?? "Cherry", { body: text, tag: "pet", urgent }));
+
+// Presence: input here tells the hub's notifier you're at this device (throttled to 5 min).
+const active = () => {
+  noteInput();
+  sync.active();
+};
+for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, active, { passive: true, capture: true });
+addEventListener("online", () => sync.wake());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") sync.wake();
+});
+
+// A connect link from `pnpm hub device add` (#/connect/<token>): sign in, then drop the token from the URL.
+const connect = location.hash.match(/^#\/connect\/([^/]+)$/);
+if (connect) history.replaceState(null, "", `${location.pathname}#/`);
+void sync.open().then(async () => {
+  if (!connect) return;
+  try {
+    await sync.signIn(decodeURIComponent(connect[1]!));
+  } catch (e) {
+    alert(`Couldn't connect: ${e instanceof Error ? e.message : String(e)}`);
+  }
+});

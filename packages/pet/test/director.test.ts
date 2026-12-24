@@ -128,3 +128,58 @@ describe("director: alerts while down", () => {
     expect(log).toEqual(["sit_down", "sit", "stand_up", "alert", "idle"]);
   });
 });
+
+describe("director: walking and being carried", () => {
+  it("walks instead of idling, and stops", () => {
+    const { d, log } = setup();
+    d.walk(true, T0);
+    expect(d.frame(T0 + 100).clip).toBe("walk");
+    d.walk(false, T0 + 3_000);
+    expect(d.frame(T0 + 3_100).clip).toBe("idle");
+    expect(log).toEqual(["walk", "idle"]);
+  });
+
+  it("pickup -> dangle by the scruff, release -> fall, land -> idle", () => {
+    const { d, log } = setup();
+    expect(d.grab(T0)).toBe(true);
+    const f0 = d.frame(T0);
+    expect(f0.clip).toBe("pickup");
+    expect(f0.anchor).toEqual(SET.clips.pickup!.dirs.s!.grab![0]);
+    expect(f0.ground).toEqual(SET.clips.pickup!.dirs.s!.ground);
+    const held = d.frame(T0 + len("pickup") + 10);
+    expect(held.clip).toBe("dangle");
+    expect(d.mode).toBe("held");
+    d.release(T0 + 3_000);
+    expect(d.frame(T0 + 3_100).clip).toBe("fall");
+    expect(d.frame(T0 + 4_100).clip).toBe("fall"); // until the caller says it landed
+    d.land(T0 + 4_200);
+    expect(d.frame(T0 + 4_200 + 100).events).toContain("land");
+    expect(d.frame(T0 + 4_200 + len("land") + 10).clip).toBe("idle");
+    expect(d.mode).toBe("free");
+    expect(log).toEqual(["pickup", "dangle", "fall", "land", "idle"]);
+  });
+
+  it("grabbed while asleep snaps up, then lies back down after landing", () => {
+    const { d, log } = setup();
+    d.follow(view("sleep"), T0);
+    d.frame(T0 + 4_000);
+    d.grab(T0 + 4_000);
+    d.follow(view("sleep"), T0 + 5_000); // ignored in the air
+    d.release(T0 + 6_000);
+    d.land(T0 + 6_500);
+    d.follow(view("sleep"), T0 + 6_500);
+    d.frame(T0 + 6_500 + len("land") + len("lie_down") + 10);
+    expect(log).toEqual(["lie_down", "sleep", "pickup", "dangle", "fall", "land", "lie_down", "sleep"]);
+  });
+
+  it("an alert in the air plays after landing; emotes don't", () => {
+    const { d, log } = setup();
+    d.grab(T0);
+    expect(d.play("alert", T0 + 100)).toBe(true);
+    expect(d.play("yawn", T0 + 100)).toBe(false);
+    d.release(T0 + 1_000);
+    d.land(T0 + 1_500);
+    d.frame(T0 + 1_500 + len("land") + len("alert") + 10);
+    expect(log).toEqual(["pickup", "dangle", "fall", "land", "alert", "idle"]);
+  });
+});

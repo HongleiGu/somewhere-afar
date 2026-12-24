@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@afar/protocol": "workspace:*",
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "croner": "^11.2.0",
     "fastify": "^5.12.10",

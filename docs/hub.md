@@ -8,7 +8,8 @@ sync. Hermes (the brain) is called by the hub; clients never talk to Hermes.
 
 ```sh
 pnpm install
-pnpm hub device add laptop      # prints a device token once
+pnpm client build               # the PWA, which the hub serves at /
+pnpm hub device add laptop      # prints a device token once, and a connect link
 pnpm hub dev                    # http://127.0.0.1:8700, reloads on change
 pnpm hub push-test [message]    # one ntfy push with the .env settings (phone setup check)
 pnpm test                       # all packages
@@ -19,6 +20,13 @@ loopback behind `tailscale serve`), `HUB_PORT` (8700), `HUB_DB` (`data/hub.db`),
 `HUB_LOG=0` to silence logs, `HUB_TZ` (schedules' time zone, `Europe/London`),
 `HERMES_URL` (`http://127.0.0.1:8642`) and `HERMES_API_KEY`. The npm scripts load the
 repo-root `.env`. Device admin: `pnpm hub device list | revoke <id-or-name>`.
+
+The hub also serves the client (docs/client.md), so the app and the API share one origin:
+`CLIENT_DIR` (default `apps/client/dist`) at `/`, and a CharacterForge pet set at
+`/pet-set/` from `PET_SET_DIR` (default
+`../CharacterForge/characters/cherry_chimera/default/sprites/pet`). Relative paths are from
+the repo root; an empty value turns either off. `APP_URL` is the address `device add` puts
+in its connect link (default `http://HUB_HOST:HUB_PORT`).
 
 ## Model
 

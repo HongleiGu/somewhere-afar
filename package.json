@@ -9,7 +9,8 @@
   "scripts": {
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "hub": "pnpm --filter @afar/hub"
+    "hub": "pnpm --filter @afar/hub",
+    "client": "pnpm --filter @afar/client"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { existsSync } from "node:fs";
+import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
 import {
@@ -19,11 +21,33 @@ declare module "fastify" {
   }
 }
 
-export type ServerOptions = { logger?: boolean; helloTimeoutMs?: number; scheduler?: Scheduler; notifier?: Notifier };
+export type ServerOptions = {
+  logger?: boolean;
+  helloTimeoutMs?: number;
+  scheduler?: Scheduler;
+  notifier?: Notifier;
+  /** The built PWA, served at / (same origin as the API: no CORS, and the tailnet URL is the app URL). */
+  clientDir?: string | null;
+  /** A CharacterForge pet set, served at /pet-set/. Public like the app shell: it's only art. */
+  petSetDir?: string | null;
+};
 
 export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+
+  if (opts.clientDir && existsSync(opts.clientDir)) {
+    await app.register(fastifyStatic, {
+      root: opts.clientDir,
+      prefix: "/",
+      // Hashed build assets can be cached for good; the page and service worker must revalidate so updates land.
+      setHeaders: (res, path) =>
+        res.header("Cache-Control", /[\\/]assets[\\/]/.test(path) ? "public, max-age=31536000, immutable" : "no-cache"),
+    });
+  }
+  if (opts.petSetDir && existsSync(opts.petSetDir)) {
+    await app.register(fastifyStatic, { root: opts.petSetDir, prefix: "/pet-set/", decorateReply: false });
+  }
 
   app.get("/health", async () => ({ status: "ok", seq: store.lastSeq(), protocol: PROTOCOL_VERSION }));
 
