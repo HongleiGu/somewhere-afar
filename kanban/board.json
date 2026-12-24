@@ -76,8 +76,8 @@
       ],
       "assignees": [],
       "milestone": null,
-      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [x] SQLite store: events, todos, pet_profile, outbox, devices\n- [x] SQLite store: job_runs, digests\n- [ ] SQLite store: ideas (structured directions from digests)\n- [x] Append-only event log with client-generated IDs (safe retries)\n- [x] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [x] Outbox with per-message ack; ack on one device cancels others\n- [x] Scheduler: 07:30 paper scout via Hermes /v1/runs, catch-up, retry, restart recovery\n- [ ] Evening plan, reminders, weekly review (need their skills)\n- [ ] Bind to tailnet address / localhost only",
-      "updatedAt": "2026-12-23T16:03:39Z"
+      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [x] SQLite store: events, todos, pet_profile, outbox, devices\n- [x] SQLite store: job_runs, digests\n- [x] SQLite store: ideas (structured directions from digests)\n- [x] Append-only event log with client-generated IDs (safe retries)\n- [x] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [x] Outbox with per-message ack; ack on one device cancels others\n- [x] Scheduler: 07:30 paper scout via Hermes /v1/runs, catch-up, retry, restart recovery\n- [ ] Evening plan, reminders, weekly review (need their skills)\n- [ ] Bind to tailnet address / localhost only",
+      "updatedAt": "2026-12-24T16:52:43Z"
     },
     {
       "status": "Backlog",
