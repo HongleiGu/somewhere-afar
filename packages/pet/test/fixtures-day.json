@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-23",
+  "note": "One recorded day, London time (GMT in December). `hub` lines are hub events as a client receives them; `ui` lines are what the user did on this device.",
+  "quiet": { "start": "23:00", "end": "08:00" },
+  "events": [
+    { "t": "07:30:05", "hub": { "type": "job.started", "payload": { "job_id": "j1", "kind": "paper_scout", "title": "Paper scout" } } },
+    { "t": "07:32:10", "hub": { "type": "digest.ready", "payload": { "digest_id": "d1", "date": "2026-12-23", "title": "Paper scout — 2026-12-23" } } },
+    { "t": "07:32:10", "hub": { "type": "outbox.created", "payload": { "outbox_id": "o1", "kind": "digest", "title": "Paper scout ready", "priority": "normal" } } },
+    { "t": "07:32:10", "hub": { "type": "job.finished", "payload": { "job_id": "j1", "status": "completed" } } },
+    { "t": "08:40:00", "ui": "active" },
+    { "t": "08:40:05", "hub": { "type": "todo.created", "payload": { "todo_id": "t1", "title": "Call mum", "due_at": "2026-12-23T09:00:00Z" } } },
+    { "t": "08:40:06", "hub": { "type": "todo.created", "payload": { "todo_id": "t2", "title": "Submit review", "due_at": "2026-12-23T10:00:00Z" } } },
+    { "t": "08:40:07", "hub": { "type": "todo.created", "payload": { "todo_id": "t3", "title": "Buy milk", "due_at": "2026-12-23T18:00:00Z" } } },
+    { "t": "08:41:00", "ui": "ack" },
+    { "t": "08:45:00", "hub": { "type": "outbox.acked", "payload": { "outbox_id": "o1" } } },
+    { "t": "09:05:00", "hub": { "type": "todo.completed", "payload": { "todo_id": "t1" } } },
+    { "t": "09:20:00", "hub": { "type": "user.focus_started", "payload": { "minutes": 50 } } },
+    { "t": "11:00:00", "hub": { "type": "job.started", "payload": { "job_id": "j2", "kind": "paper_scout", "title": "Paper scout" } } },
+    { "t": "11:02:30", "hub": { "type": "job.finished", "payload": { "job_id": "j2", "status": "failed", "summary": "ntfy down" } } },
+    { "t": "13:00:00", "hub": { "type": "outbox.created", "payload": { "outbox_id": "o2", "kind": "reminder", "title": "Stand-up in 10 minutes", "priority": "normal" } } },
+    { "t": "13:00:01", "hub": { "type": "outbox.delivered", "payload": { "outbox_id": "o2", "channel": "device" } } },
+    { "t": "14:00:00", "hub": { "type": "todo.completed", "payload": { "todo_id": "t2" } } },
+    { "t": "16:00:00", "hub": { "type": "outbox.created", "payload": { "outbox_id": "o3", "kind": "info", "title": "Server disk 95% full", "priority": "urgent" } } },
+    { "t": "16:00:01", "hub": { "type": "outbox.delivered", "payload": { "outbox_id": "o3", "channel": "device" } } },
+    { "t": "16:20:00", "hub": { "type": "outbox.acked", "payload": { "outbox_id": "o3" } } },
+    { "t": "22:30:00", "ui": "snooze 60" },
+    { "t": "23:20:00", "ui": "active" }
+  ]
+}

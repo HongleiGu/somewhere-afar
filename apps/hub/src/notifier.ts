@@ -1,4 +1,4 @@
-import type { NotifierStatus } from "@afar/protocol";
+import { inQuietHours, type NotifierStatus } from "@afar/protocol";
 import type { Store } from "./store.ts";
 
 type Row = Record<string, unknown>;
@@ -148,6 +148,8 @@ export class Notifier {
     const now = this.now();
     const lastActive = this.lastActive();
     return {
+      quiet_hours: this.cfg.quiet,
+      timezone: this.cfg.timezone,
       present: this.isPresent(lastActive, now.getTime()),
       last_active_at: lastActive === null ? null : new Date(lastActive).toISOString(),
       focus: this.focus(now),
@@ -275,12 +277,7 @@ function compose(items: Item[], click?: string): PushMessage {
   return { title: `Cherry: ${items.length} new things`, message: shown.join("\n"), urgent, click };
 }
 
-/** Is `now` inside [start, end) in `timeZone`? Handles windows that wrap midnight. */
-export function inQuietHours(now: Date, timeZone: string, start: string, end: string): boolean {
-  const t = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
-  if (start === end) return false;
-  return start < end ? t >= start && t < end : t >= start || t < end;
-}
+export { inQuietHours };
 
 /** "23:00-08:00" | "off" → config value. Throws on anything else, so a typo fails at startup. */
 export function parseQuiet(s: string): NotifyConfig["quiet"] {

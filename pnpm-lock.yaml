@@ -46,6 +46,15 @@ importers:
         specifier: ^8.23.4
         version: 8.23.4
 
+  packages/pet:
+    dependencies:
+      '@afar/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      xstate:
+        specifier: ^5.33.5
+        version: 5.33.5
+
   packages/protocol:
     dependencies:
       zod:
@@ -977,6 +986,9 @@ packages:
       utf-8-validate:
         optional: true
 
+  xstate@5.33.5:
+    resolution: {integrity: sha512-i6lL5nZqAUo98TfvOsRETUJS9tlXfcmDuNuyZyNCIR8jIdVorqoMcce5pGyWwA6g2aagtWobCrMsNbd93xgjhg==, tarball: https://registry.npmmirror.com/xstate/-/xstate-5.33.5.tgz}
+
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==, tarball: https://registry.npmmirror.com/zod/-/zod-4.6.7.tgz}
 
@@ -1668,5 +1680,7 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.23.4: {}
+
+  xstate@5.33.5: {}
 
   zod@4.6.7: {}

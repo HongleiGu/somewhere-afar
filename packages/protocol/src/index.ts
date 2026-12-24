@@ -175,8 +175,10 @@ export type Idea = z.infer<(typeof HubPayloads)["idea.created"]> & {
   updated_at: string;
 };
 
-/** GET /v1/notifier: what the notifier currently thinks. */
+/** GET /v1/notifier: what the notifier currently thinks, plus the quiet window clients' pets use. */
 export type NotifierStatus = {
+  quiet_hours: QuietHours | null;
+  timezone: string;
   present: boolean;
   last_active_at: string | null;
   focus: boolean;
@@ -215,6 +217,27 @@ export type JobInfo = {
     error: string | null;
   } | null;
 };
+
+// ---------------------------------------------------------------- time helpers (hub + pet)
+
+export type QuietHours = { start: string; end: string }; // "HH:MM" each, may wrap midnight
+
+/** Local "HH:MM" of `d` in `timeZone`. */
+export function localHM(d: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+}
+
+/** Local YYYY-MM-DD of `d` in `timeZone`. */
+export function localDay(d: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** Is `now` inside [start, end) in `timeZone`? Handles windows that wrap midnight. */
+export function inQuietHours(now: Date, timeZone: string, start: string, end: string): boolean {
+  if (start === end) return false;
+  const t = localHM(now, timeZone);
+  return start < end ? t >= start && t < end : t >= start || t < end;
+}
 
 // ---------------------------------------------------------------- WebSocket
 
