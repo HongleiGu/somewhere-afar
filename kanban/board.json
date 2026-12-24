@@ -108,8 +108,8 @@
       ],
       "assignees": [],
       "milestone": null,
-      "body": "First client. Web UI in TypeScript; start as a PWA, wrap with Tauri 2 later.\n\n- [ ] Chat box, today's digest, todo list, ideas inbox, settings, the pet\n- [ ] Local cache + outbox of unsynced events (works offline)\n- [ ] Sync client: pull after cursor on launch/wake, then WebSocket\n- [ ] Escalation: pet bubble → OS toast after 10 min → push after 30 min\n- [ ] Windows: tray icon, autostart, native toasts, optional transparent always-on-top pet window\n",
-      "updatedAt": "2026-12-22T15:20:00Z"
+      "body": "First client. Web UI in TypeScript; start as a PWA, wrap with Tauri 2 later.\n\n- [ ] Chat box, today's digest, todo list, ideas inbox, settings, the pet\n- [x] Local cache + outbox of unsynced events (works offline)\n- [x] Sync client: pull after cursor on launch/wake, then WebSocket\n- [x] Escalation: pet bubble → OS toast after 10 min → push after 30 min\n- [ ] Windows: tray icon, autostart, native toasts, optional transparent always-on-top pet window\n\n",
+      "updatedAt": "2026-12-24T23:56:56Z"
     },
     {
       "status": "Backlog",
