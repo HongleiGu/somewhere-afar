@@ -80,20 +80,20 @@
       "updatedAt": "2026-12-24T16:52:43Z"
     },
     {
-      "status": "Backlog",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 5,
       "title": "Pet engine: XState statechart with replay tests",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/5",
       "labels": [
         "area: pet"
       ],
       "assignees": [],
       "milestone": null,
-      "body": "Deterministic pet, no AI. Standalone package shared by all clients.\n\n- [ ] XState statechart, fakeable clock, seeded RNG\n- [ ] Regions: Activity (Idle, Alert, Focus, Thinking, Sleep), Mood (0–100, happy/neutral/worried), Attention (quiet hours, per-type cooldowns, daily cap ~5, snooze)\n- [ ] Events: tick, todo.due_soon, todo.overdue, todo.done, digest.ready, job.started, job.finished, user.focus_start, user.focus_end, quiet_hours.enter, user.ack, user.snooze\n- [ ] Replay tests: feed a recorded day, assert states and nudges\n",
-      "updatedAt": "2026-12-22T15:19:58Z"
+      "body": "Deterministic pet, no AI. Standalone package shared by all clients.\n\n- [x] XState statechart, fakeable clock, seeded RNG\n- [x] Regions: Activity (Idle, Alert, Focus, Thinking, Sleep), Mood (0–100, happy/neutral/worried), Attention (quiet hours, per-type cooldowns, daily cap ~5, snooze)\n- [x] Events: tick, todo.due_soon, todo.overdue, todo.done, digest.ready, job.started, job.finished, user.focus_start, user.focus_end, quiet_hours.enter, user.ack, user.snooze\n- [x] Replay tests: feed a recorded day, assert states and nudges",
+      "updatedAt": "2026-12-24T17:10:27Z"
     },
     {
       "status": "Backlog",
