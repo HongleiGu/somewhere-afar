@@ -29,6 +29,9 @@ export const PetProfileFields = z
   })
   .partial();
 
+export const IdeaStatus = z.enum(["new", "starred", "doing", "done", "dismissed"]);
+export const IdeaFields = z.object({ status: IdeaStatus, notes: z.string().max(10_000) }).partial();
+
 /** Events a client may send. */
 export const ClientPayloads = {
   "todo.created": TodoFields.extend({ todo_id: id }),
@@ -41,6 +44,7 @@ export const ClientPayloads = {
   "outbox.snoozed": z.object({ outbox_id: id, until: isoTime }),
   "user.focus_started": z.object({ minutes: z.number().int().min(1).max(600) }),
   "user.focus_ended": z.object({}),
+  "idea.updated": z.object({ idea_id: id, fields: IdeaFields }),
 } as const;
 
 /** Events only the hub emits (clients posting these are rejected). */
@@ -63,6 +67,17 @@ export const HubPayloads = {
     summary: z.string().max(2_000).optional(),
   }),
   "digest.ready": z.object({ digest_id: id, date: z.string(), title }),
+  /** A research direction parsed from a digest. */
+  "idea.created": z.object({
+    idea_id: id,
+    digest_id: id,
+    title: z.string().min(1).max(1_000),
+    builds_on: z.array(z.object({ arxiv_id: z.string().max(30), title: z.string().max(500) })).max(10),
+    feasibility: z.enum(["high", "medium", "low", "unknown"]),
+    feasibility_note: z.string().max(1_000).optional(),
+    novelty: z.enum(["none_found", "partly", "done", "unknown"]),
+    novelty_note: z.string().max(2_000).optional(),
+  }),
 } as const;
 
 export type ClientEventType = keyof typeof ClientPayloads;
@@ -150,6 +165,15 @@ export type Snapshot = {
 };
 
 // ---------------------------------------------------------------- jobs & digests
+
+/** GET /v1/ideas?status=new,starred&limit=N (newest first) */
+export type Idea = z.infer<(typeof HubPayloads)["idea.created"]> & {
+  status: z.infer<typeof IdeaStatus>;
+  notes: string | null;
+  date: string; // the digest's date
+  created_at: string;
+  updated_at: string;
+};
 
 /** GET /v1/notifier: what the notifier currently thinks. */
 export type NotifierStatus = {

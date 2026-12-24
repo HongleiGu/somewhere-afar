@@ -5,6 +5,7 @@ import {
   type EventType,
   type GetEventsResult,
   type HubEventType,
+  type Idea,
   type NewEvent,
   type OutboxItem,
   type PayloadOf,
@@ -92,6 +93,19 @@ export class Store {
         toOutbox,
       ),
     }));
+  }
+
+  /** Ideas, newest first; `status` filters to those statuses. */
+  ideas(opts: { status?: string[]; limit?: number } = {}): Idea[] {
+    const status = opts.status?.length ? opts.status : null;
+    const rows = this.db
+      .prepare(
+        `SELECT i.*, d.date FROM ideas i LEFT JOIN digests d ON d.digest_id = i.digest_id
+         ${status ? `WHERE i.status IN (${status.map(() => "?").join(", ")})` : ""}
+         ORDER BY i.created_at DESC, i.rowid LIMIT ?`,
+      )
+      .all(...(status ?? []), opts.limit ?? 100) as Row[];
+    return rows.map(toIdea);
   }
 
   // ------------------------------------------------------------ internals
@@ -193,6 +207,24 @@ export class Store {
         else db.prepare("UPDATE outbox SET pushed_at = ?, push_count = push_count + 1 WHERE outbox_id = ?").run(at, outbox_id);
         break;
       }
+      case "idea.created": {
+        const p = e.payload as PayloadOf<"idea.created">;
+        db.prepare(
+          `INSERT OR IGNORE INTO ideas (idea_id, digest_id, title, builds_on, feasibility, feasibility_note,
+             novelty, novelty_note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(p.idea_id, p.digest_id, p.title, JSON.stringify(p.builds_on), p.feasibility, p.feasibility_note ?? null,
+          p.novelty, p.novelty_note ?? null, at, at);
+        break;
+      }
+      case "idea.updated": {
+        const { idea_id, fields } = e.payload as PayloadOf<"idea.updated">;
+        const cols = Object.entries(fields).filter(([, v]) => v !== undefined);
+        if (!cols.length) break;
+        db.prepare(`UPDATE ideas SET ${cols.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE idea_id = ?`).run(
+          ...cols.map(([, v]) => v as string), at, idea_id,
+        );
+        break;
+      }
       default:
         // user.focus_*, job.*, digest.ready: log-only events, consumed by clients.
         break;
@@ -225,6 +257,24 @@ function toTodo(r: Row): Todo {
     priority: r.priority as Todo["priority"],
     tags: JSON.parse(String(r.tags)),
     done: Boolean(r.done),
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  };
+}
+
+function toIdea(r: Row): Idea {
+  return {
+    idea_id: String(r.idea_id),
+    digest_id: String(r.digest_id),
+    title: String(r.title),
+    builds_on: JSON.parse(String(r.builds_on)),
+    feasibility: r.feasibility as Idea["feasibility"],
+    ...(r.feasibility_note != null && { feasibility_note: String(r.feasibility_note) }),
+    novelty: r.novelty as Idea["novelty"],
+    ...(r.novelty_note != null && { novelty_note: String(r.novelty_note) }),
+    status: r.status as Idea["status"],
+    notes: (r.notes as string | null) ?? null,
+    date: String(r.date ?? ""),
     created_at: String(r.created_at),
     updated_at: String(r.updated_at),
   };

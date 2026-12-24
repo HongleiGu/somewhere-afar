@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Cron } from "croner";
 import type { Digest, JobInfo, JobRunStatus } from "@afar/protocol";
 import { tx } from "./db.ts";
+import { parseDigest } from "./digest.ts";
 import type { Brain, HermesEvent, HermesRun } from "./hermes.ts";
 import type { Schedule } from "./schedules.ts";
 import type { Store } from "./store.ts";
@@ -255,6 +256,7 @@ export class Scheduler {
       .prepare("INSERT INTO digests (digest_id, kind, date, title, body_md, job_run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(digestId, s.kind, date, title, output, run.job_run_id, at);
     this.store.emit("digest.ready", { digest_id: digestId, date, title });
+    if (s.kind === "paper_scout") this.emitIdeas(digestId, output);
     this.store.emit("outbox.created", {
       outbox_id: randomUUID(),
       kind: "digest",
@@ -264,6 +266,26 @@ export class Scheduler {
       ref: `digest:${digestId}`,
     });
     this.store.emit("job.finished", { job_id: run.job_run_id, status: "completed", summary: title });
+  }
+
+  /** Directions become ideas. A parse problem never fails the run: the digest is already stored. */
+  private emitIdeas(digestId: string, output: string) {
+    try {
+      const { directions } = parseDigest(output);
+      for (const d of directions) {
+        this.store.emit("idea.created", {
+          idea_id: randomUUID(),
+          digest_id: digestId,
+          ...d,
+          title: d.title.slice(0, 1000),
+          ...(d.feasibility_note && { feasibility_note: d.feasibility_note.slice(0, 1000) }),
+          ...(d.novelty_note && { novelty_note: d.novelty_note.slice(0, 2000) }),
+        });
+      }
+      if (!directions.length) this.log("digest had no parsable directions", { digestId });
+    } catch (e) {
+      this.log("could not extract ideas", { digestId, e: String(e) });
+    }
   }
 
   private fail(run: JobRun, error: string) {

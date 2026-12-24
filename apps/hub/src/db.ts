@@ -101,6 +101,24 @@ const MIGRATIONS: string[] = [
   -- Last presence heartbeat (real user activity, not just a connection).
   ALTER TABLE devices ADD COLUMN last_active_at TEXT;
   `,
+  `
+  -- Research directions parsed from digests (idea.created), triaged by the user (idea.updated).
+  CREATE TABLE ideas (
+    idea_id          TEXT PRIMARY KEY,
+    digest_id        TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    builds_on        TEXT NOT NULL DEFAULT '[]', -- [{arxiv_id, title}]
+    feasibility      TEXT NOT NULL,              -- high | medium | low | unknown
+    feasibility_note TEXT,
+    novelty          TEXT NOT NULL,              -- none_found | partly | done | unknown
+    novelty_note     TEXT,
+    status           TEXT NOT NULL DEFAULT 'new',-- new | starred | doing | done | dismissed
+    notes            TEXT,
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL
+  );
+  CREATE INDEX ideas_status ON ideas(status, created_at DESC);
+  `,
 ];
 
 export type Db = DatabaseSync;

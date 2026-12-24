@@ -10,6 +10,7 @@ sync. Hermes (the brain) is called by the hub; clients never talk to Hermes.
 pnpm install
 pnpm hub device add laptop      # prints a device token once
 pnpm hub dev                    # http://127.0.0.1:8700, reloads on change
+pnpm hub push-test [message]    # one ntfy push with the .env settings (phone setup check)
 pnpm test                       # all packages
 ```
 
@@ -30,9 +31,9 @@ Everything that changes state is an **event** (`packages/protocol`):
   same transaction it is stored in; subscribers hear about it after commit.
 - Client events: `todo.created|updated|completed|reopened|deleted`,
   `pet_profile.updated` (last writer wins per field), `outbox.acked` (first ack wins
-  and clears the item on every device), `outbox.snoozed`, `user.focus_started|ended`.
+  and clears the item on every device), `outbox.snoozed`, `user.focus_started|ended`, `idea.updated` (status / notes).
 - Hub-only events: `outbox.created`, `outbox.delivered`, `job.started|progress|finished`,
-  `digest.ready`.
+  `digest.ready`, `idea.created`.
   Clients posting these are rejected.
 
 ## API (all `/v1` routes need `Authorization: Bearer <device token>`)
@@ -51,6 +52,7 @@ Everything that changes state is an **event** (`packages/protocol`):
 | `POST /v1/jobs/:name/run` | Run a schedule now (202, `{job_run_id}`) |
 | `GET /v1/digests?limit=N` | Digests, newest first (no body) |
 | `GET /v1/digests/:id` | One digest with `body_md` |
+| `GET /v1/ideas?status=new,starred&limit=N` | Research directions from digests, newest first |
 | `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`; `active` = presence heartbeat. |
 
 A new device: `GET /v1/snapshot`, then open the WebSocket with `after = snapshot.seq`.
@@ -76,6 +78,16 @@ across UK summer time). Only `paper_scout` is enabled; `evening_plan` and
   Hermes's final state; runs that never reached Hermes are failed and retried.
 - Missed notices need no extra store (no Redis): the outbox keeps every un-acked
   item, and devices get them on their next sync.
+
+## Ideas
+
+Each paper-scout digest's **Directions** section is parsed (`src/digest.ts`, following the
+skill's fixed output format) into `idea.created` events: title, the arXiv papers it builds
+on, feasibility (`high|medium|low`) and novelty (`none_found|partly|done`, plus the
+skill's note). Lines that don't match are skipped, never guessed; the digest itself is
+always stored whole. Triage from any device with `idea.updated`:
+`new → starred | doing | done | dismissed`, plus free-form `notes`. The weekly review
+will read starred and doing ideas.
 
 ## Notifier
 
@@ -113,4 +125,3 @@ Settings are environment variables (repo-root `.env`):
 ## Next
 
 - Self-hosted ntfy on the VPS, reachable only over the tailnet.
-- `ideas` table (structured research directions from digests).

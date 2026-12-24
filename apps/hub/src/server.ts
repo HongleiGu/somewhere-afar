@@ -56,6 +56,13 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
 
     v1.get("/me", async (req) => req.device);
 
+    v1.get<{ Querystring: { status?: string; limit?: string } }>("/ideas", async (req) => ({
+      ideas: store.ideas({
+        status: req.query.status?.split(",").map((s) => s.trim()).filter(Boolean),
+        limit: Math.min(Number(req.query.limit ?? 100) || 100, 500),
+      }),
+    }));
+
     // Presence heartbeat (same as the WS `active` frame): first input after idle, then every <= 5 min.
     v1.post("/presence", async (req, reply) => {
       markActive(store.db, req.device.device_id);
