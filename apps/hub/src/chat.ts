@@ -30,8 +30,11 @@ export const EVERYDAY_INSTRUCTIONS = `You are Cherry, the user's pet assistant, 
 Be warm, brief and practical: a few sentences unless they ask for more.
 Each message comes with a [Context] block from the user's hub (time, open todos, notices,
 the latest digest) and the recent conversation. Use it; don't recite it back.
-You can't change their todos or notices yourself yet. If they ask you to, say so and suggest
-they add it in the Todos tab (you'll be able to do it soon).`;
+You can manage their todos and notices with your "cherry" tools: list, add, update, complete,
+reopen and delete todos; dismiss or snooze notices. When they ask for something, just do it and
+say what you did in a few words. Times are ISO 8601 with an offset, in their time zone.
+Deleting only asks: a card with Delete / Keep it buttons appears in the chat; tell them to tap Delete.
+Don't invent todos they didn't ask for.`;
 
 export const topicInstructions = (title: string) => `You are Cherry, the user's pet assistant.
 This is a dedicated thread about: "${title}". Go as deep as the question needs, use your tools
@@ -42,6 +45,7 @@ export class Chat {
   private unsubscribe: (() => void) | null = null;
   private stopping = false;
   private inflight = new Set<AbortController>();
+  private answering = new Map<string, number>(); // thread -> runs in flight
 
   constructor(
     private store: Store,
@@ -100,7 +104,24 @@ export class Chat {
     }
   }
 
+  /** The thread whose reply is being written, for tools called mid-run (everyday when unclear). */
+  activeThread(): string {
+    const busy = [...this.answering.keys()];
+    return busy.length === 1 ? busy[0]! : EVERYDAY_THREAD;
+  }
+
   private async answer(row: RunRow) {
+    this.answering.set(row.thread_id, (this.answering.get(row.thread_id) ?? 0) + 1);
+    try {
+      return await this.answerRun(row);
+    } finally {
+      const n = (this.answering.get(row.thread_id) ?? 1) - 1;
+      if (n) this.answering.set(row.thread_id, n);
+      else this.answering.delete(row.thread_id);
+    }
+  }
+
+  private async answerRun(row: RunRow) {
     const thread = this.store.thread(row.thread_id);
     if (!thread) return this.fail(row, "That thread doesn't exist.");
     if (!this.brain) return this.fail(row, "Cherry's brain isn't connected (HERMES_API_KEY is not set on the hub).");

@@ -109,6 +109,27 @@ describe("chat sync", () => {
     expect(phone.view.messages[thread_id]?.map((m) => m.role)).toEqual(["user", "cherry", "user", "cherry"]);
   });
 
+  it("shows a delete card from Cherry; the user's answer reaches the hub and other devices", async () => {
+    const laptop = client();
+    const phone = client();
+    await laptop.signIn(addDevice(store.db, "laptop").token);
+    await phone.signIn(addDevice(store.db, "phone").token);
+    await until(() => laptop.status === "live" && phone.status === "live", "live");
+    laptop.emit("todo.created", { todo_id: "t1", title: "Old plan" });
+    await until(() => !!phone.view.todos.t1, "todo synced");
+
+    store.emit("chat.action_proposed", { action_id: "a1", thread_id: "everyday", action: { kind: "todo.delete", todo_id: "t1", title: "Old plan" } });
+    await until(() => !!phone.view.messages.everyday?.some((m) => m.action), "card");
+    expect(phone.view.messages.everyday!.at(-1)!.action).toMatchObject({ action_id: "a1", decision: null });
+
+    // What the card's Delete button does:
+    phone.emit("todo.deleted", { todo_id: "t1" });
+    phone.emit("chat.action_decided", { action_id: "a1", decision: "confirmed" });
+    await until(() => laptop.view.messages.everyday?.at(-1)?.action?.decision === "confirmed", "decision on laptop");
+    expect(laptop.view.todos.t1).toBeUndefined();
+    expect(store.messages("everyday").at(-1)!.action!.decision).toBe("confirmed");
+  });
+
   it("a cache from before chat loads the chat overview once", async () => {
     const token = addDevice(store.db, "laptop").token;
     store.appendClient("seed", [

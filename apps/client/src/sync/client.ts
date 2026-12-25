@@ -22,7 +22,7 @@ import type {
   WsHubFrame,
   ClientEventType,
 } from "@afar/protocol";
-import { EMPTY, addMessage, apply, fromSnapshot, withChat, withPending, type State } from "./state.ts";
+import { EMPTY, STATE_VERSION, addMessage, apply, fromSnapshot, withChat, withPending, type State } from "./state.ts";
 
 export type KV = {
   get<T>(key: string): Promise<T | undefined>;
@@ -146,6 +146,8 @@ export class Sync {
     // Caches from older versions lack newer fields: fill them in from EMPTY.
     const cached = await kv.get<State>("state");
     this.confirmed = cached ? { ...EMPTY, ...cached, threads: { ...EMPTY.threads, ...cached.threads } } : EMPTY;
+    // Built by an older version: keep showing it, but rebuild from the hub on connect (seq 0).
+    if (cached && cached.version !== STATE_VERSION) this.confirmed = { ...this.confirmed, version: STATE_VERSION, seq: 0, chatLoaded: false };
     this.pending = (await kv.get<NewEvent[]>("pending")) ?? [];
     this.notifier = (await kv.get<NotifierStatus>("notifier")) ?? null;
     this.status = this.token ? "offline" : "signed_out";

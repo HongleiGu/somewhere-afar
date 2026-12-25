@@ -19,7 +19,8 @@ Environment: `HUB_HOST` (default `127.0.0.1`; on the VPS the tailnet IP, or keep
 loopback behind `tailscale serve`), `HUB_PORT` (8700), `HUB_DB` (`data/hub.db`),
 `HUB_LOG=0` to silence logs, `HUB_TZ` (schedules' time zone, `Europe/London`),
 `HERMES_URL` (`http://127.0.0.1:8642`) and `HERMES_API_KEY`. The npm scripts load the
-repo-root `.env`. Device admin: `pnpm hub device list | revoke <id-or-name>`.
+repo-root `.env`. Device admin: `pnpm hub device list | revoke <id-or-name>`; `device add <name> --agent` makes
+Hermes's token, which works on `/mcp` only.
 
 The hub also serves the client (docs/client.md), so the app and the API share one origin:
 `CLIENT_DIR` (default `apps/client/dist`) at `/`, and a CharacterForge pet set at
@@ -61,6 +62,7 @@ Everything that changes state is an **event** (`packages/protocol`):
 | `GET /v1/digests?limit=N` | Digests, newest first (no body) |
 | `GET /v1/digests/:id` | One digest with `body_md` |
 | `GET /v1/ideas?status=new,starred&limit=N` | Research directions from digests, newest first |
+| `POST /mcp` | Cherry's tools for Hermes (agent token only; docs/chat.md) |
 | `GET /v1/chat?limit=N` | Every chat thread, and the last N messages of each unarchived one (docs/chat.md) |
 | `GET /v1/chat/:id/messages?before_seq=S&limit=N` | Older messages of one thread |
 | `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`; `active` = presence heartbeat. After `caught_up` the hub also sends live-only `chat.delta` frames (a reply being written). |

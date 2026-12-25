@@ -57,6 +57,8 @@ export const ClientPayloads = {
   "chat.thread_updated": z.object({ thread_id: id, fields: ChatThreadFields }),
   /** A message from the user; the hub answers with chat.replied or chat.failed. */
   "chat.sent": z.object({ thread_id: id, message_id: id, text: chatText }),
+  /** The user's answer to a chat.action_proposed card. On "confirmed" the same device also posts the change itself. */
+  "chat.action_decided": z.object({ action_id: id, decision: z.enum(["confirmed", "cancelled"]) }),
 } as const;
 
 /** Events only the hub emits (clients posting these are rejected). */
@@ -93,6 +95,12 @@ export const HubPayloads = {
   /** Cherry's answer to a chat.sent (streamed live as chat.delta frames first). */
   "chat.replied": z.object({ thread_id: id, message_id: id, reply_to: id, text: z.string().max(100_000) }),
   "chat.failed": z.object({ thread_id: id, reply_to: id, error: z.string().max(1_000) }),
+  /** Cherry asked to do something that needs a yes (deleting a todo): a card with Confirm / Cancel. */
+  "chat.action_proposed": z.object({
+    action_id: id,
+    thread_id: id,
+    action: z.object({ kind: z.literal("todo.delete"), todo_id: id, title: z.string().max(500) }),
+  }),
 } as const;
 
 export type ClientEventType = keyof typeof ClientPayloads;
@@ -233,8 +241,18 @@ export type ChatMessage = {
   reply_to: string | null;
   /** Set when Cherry couldn't answer (text is then empty). */
   error: string | null;
+  /** A proposed action card (text is its summary). */
+  action: ChatAction | null;
   seq: number;
   created_at: string;
+};
+
+export type ChatAction = {
+  action_id: string;
+  kind: "todo.delete";
+  todo_id: string;
+  title: string;
+  decision: "confirmed" | "cancelled" | null;
 };
 
 /** GET /v1/chat: every thread, and the latest messages of each unarchived one (oldest first). */

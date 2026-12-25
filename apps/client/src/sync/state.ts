@@ -18,7 +18,16 @@ import {
 
 export type Job = { job_id: string; kind: string; title: string; started_at: string; tool?: string };
 
+/**
+ * Bump when the reducer learns new event types or fields. A device whose cache was built by
+ * an older version skipped those events (and moved its cursor past them), so it rebuilds
+ * from the hub's snapshot once.
+ */
+export const STATE_VERSION = 2;
+
 export type State = {
+  /** The STATE_VERSION that built this state. */
+  version: number;
   seq: number;
   todos: Record<string, Todo>;
   /** Un-acked hub notices. */
@@ -45,6 +54,7 @@ const EVERYDAY: ChatThread = {
 };
 
 export const EMPTY: State = {
+  version: STATE_VERSION,
   seq: 0, todos: {}, outbox: {}, profile: {}, ideas: {}, digests: {}, jobs: {}, focusUntil: null,
   threads: { [EVERYDAY_THREAD]: EVERYDAY }, messages: {}, chatLoaded: false,
 };
@@ -119,15 +129,37 @@ function reduce(s: State, e: StoredEvent, at: string): State {
     }
     case "chat.sent": {
       const p = e.payload as PayloadOf<"chat.sent">;
-      const m: ChatMessage = { message_id: p.message_id, thread_id: p.thread_id, role: "user", text: p.text, reply_to: null, error: null, seq: e.seq, created_at: at };
+      const m: ChatMessage = { message_id: p.message_id, thread_id: p.thread_id, role: "user", text: p.text, reply_to: null, error: null, action: null, seq: e.seq, created_at: at };
       return touched({ ...s, messages: addMessage(s.messages, m) }, p.thread_id, at);
+    }
+    case "chat.action_proposed": {
+      const p = e.payload as PayloadOf<"chat.action_proposed">;
+      const m: ChatMessage = {
+        message_id: p.action_id, thread_id: p.thread_id, role: "cherry", text: `Delete "${p.action.title}"?`,
+        reply_to: null, error: null, action: { action_id: p.action_id, ...p.action, decision: null }, seq: e.seq, created_at: at,
+      };
+      return touched({ ...s, messages: addMessage(s.messages, m) }, p.thread_id, at);
+    }
+    case "chat.action_decided": {
+      // First answer wins, as on the hub.
+      const { action_id, decision } = e.payload as PayloadOf<"chat.action_decided">;
+      for (const [tid, list] of Object.entries(s.messages)) {
+        const i = list.findIndex((m) => m.action?.action_id === action_id);
+        if (i < 0) continue;
+        const m = list[i]!;
+        if (m.action!.decision) return s;
+        const next = [...list];
+        next[i] = { ...m, action: { ...m.action!, decision } };
+        return { ...s, messages: { ...s.messages, [tid]: next } };
+      }
+      return s;
     }
     case "chat.replied":
     case "chat.failed": {
       const p = e.payload as { thread_id: string; reply_to: string; message_id?: string; text?: string; error?: string };
       const m: ChatMessage = {
         message_id: p.message_id ?? e.id, thread_id: p.thread_id, role: "cherry", text: p.text ?? "",
-        reply_to: p.reply_to, error: p.error ?? null, seq: e.seq, created_at: at,
+        reply_to: p.reply_to, error: p.error ?? null, action: null, seq: e.seq, created_at: at,
       };
       return touched({ ...s, messages: addMessage(s.messages, m) }, p.thread_id, at);
     }

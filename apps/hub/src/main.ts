@@ -31,6 +31,7 @@ const chat = new Chat(store, brain, bus, {
 });
 server = await buildServer(store, {
   bus,
+  mcp: { timezone: config.timezone, activeThread: () => chat.activeThread() },
   logger: config.logger,
   scheduler,
   notifier,

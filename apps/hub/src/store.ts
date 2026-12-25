@@ -306,6 +306,26 @@ export class Store {
         db.prepare("UPDATE chat_threads SET last_at = ? WHERE thread_id = ?").run(at, p.thread_id);
         break;
       }
+      case "chat.action_proposed": {
+        const p = e.payload as PayloadOf<"chat.action_proposed">;
+        const card = { action_id: p.action_id, ...p.action, decision: null };
+        db.prepare(
+          `INSERT OR IGNORE INTO chat_messages (message_id, thread_id, role, text, action, seq, created_at)
+           VALUES (?, ?, 'cherry', ?, ?, ?, ?)`,
+        ).run(p.action_id, p.thread_id, `Delete "${p.action.title}"?`, JSON.stringify(card), e.seq, at);
+        db.prepare("UPDATE chat_threads SET last_at = ? WHERE thread_id = ?").run(at, p.thread_id);
+        break;
+      }
+      case "chat.action_decided": {
+        // First answer wins (two devices tapping at once).
+        const { action_id, decision } = e.payload as PayloadOf<"chat.action_decided">;
+        const row = db.prepare("SELECT action FROM chat_messages WHERE message_id = ?").get(action_id) as Row | undefined;
+        if (!row?.action) break;
+        const card = JSON.parse(String(row.action));
+        if (card.decision) break;
+        db.prepare("UPDATE chat_messages SET action = ? WHERE message_id = ?").run(JSON.stringify({ ...card, decision }), action_id);
+        break;
+      }
       default:
         // user.focus_*, job.*, digest.ready: log-only events, consumed by clients.
         break;
@@ -398,6 +418,7 @@ function toMessage(r: Row): ChatMessage {
     text: String(r.text),
     reply_to: (r.reply_to as string | null) ?? null,
     error: (r.error as string | null) ?? null,
+    action: r.action ? (JSON.parse(String(r.action)) as ChatMessage["action"]) : null,
     seq: Number(r.seq),
     created_at: String(r.created_at),
   };

@@ -159,6 +159,13 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX chat_runs_open ON chat_runs(status);
   `,
+  `
+  -- The brain gets its own kind of token: valid on /mcp only, never on the client API.
+  ALTER TABLE devices ADD COLUMN scope TEXT NOT NULL DEFAULT 'device';
+  -- Something Cherry wants to do that needs the user's yes (chat.action_proposed / decided),
+  -- shown as a card in the thread: JSON {action_id, kind, todo_id, title, decision}.
+  ALTER TABLE chat_messages ADD COLUMN action TEXT;
+  `,
 ];
 
 export type Db = DatabaseSync;

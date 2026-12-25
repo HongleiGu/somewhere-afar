@@ -12,6 +12,7 @@ import {
 } from "@afar/protocol";
 import { authenticate, bearer, markActive, type Device } from "./devices.ts";
 import type { Bus } from "./bus.ts";
+import { registerMcpRoute, type McpOptions } from "./mcp.ts";
 import type { Notifier } from "./notifier.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { Store } from "./store.ts";
@@ -32,6 +33,8 @@ export type ServerOptions = {
   notifier?: Notifier;
   /** Live frames (chat.delta) for connected devices. */
   bus?: Bus;
+  /** Cherry's tools for Hermes at POST /mcp (agent tokens only). */
+  mcp?: McpOptions;
   /** The built PWA, served at / (same origin as the API: no CORS, and the tailnet URL is the app URL). */
   clientDir?: string | null;
   /** A CharacterForge pet set, served at /pet-set/. Public like the app shell: it's only art. */
@@ -41,6 +44,8 @@ export type ServerOptions = {
 export async function buildServer(store: Store, opts: ServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 2 * 1024 * 1024 });
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+
+  if (opts.mcp) registerMcpRoute(app, store, opts.mcp);
 
   if (opts.clientDir && existsSync(opts.clientDir)) {
     await app.register(fastifyStatic, {

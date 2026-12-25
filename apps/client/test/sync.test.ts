@@ -6,6 +6,7 @@ import { addDevice, revokeDevice } from "../../hub/src/devices.ts";
 import { buildServer } from "../../hub/src/server.ts";
 import { Store } from "../../hub/src/store.ts";
 import { Sync, type KV } from "../src/sync/client.ts";
+import { EMPTY, STATE_VERSION } from "../src/sync/state.ts";
 
 let store: Store;
 let app: Awaited<ReturnType<typeof buildServer>>;
@@ -114,6 +115,23 @@ describe("sync client", () => {
     await until(() => b.status === "live");
     expect(heard).toEqual([["o2", false]]); // backlog, not live: no toast for it
     expect(Object.keys(b.view.outbox).sort()).toEqual(["o1", "o2"]);
+  });
+
+  it("a cache built by an older version rebuilds from the hub (it skipped events it didn't know)", async () => {
+    const token = addDevice(store.db, "laptop").token;
+    store.emit("outbox.created", { outbox_id: "o1", kind: "info", title: "Skipped by the old app", priority: "normal" });
+    const kv = memoryKV();
+    await kv.set("token", token);
+    // The old app saw seq 1 but didn't apply it, and has no version field.
+    const { version: _v, ...old } = { ...EMPTY, seq: store.lastSeq(), todos: { t0: { todo_id: "t0", title: "cached", done: false } } };
+    await kv.set("state", old);
+    const s = client(kv);
+    await s.open();
+    expect(s.view.todos.t0?.title).toBe("cached"); // still shown while offline
+    await until(() => s.status === "live");
+    expect(s.view.outbox.o1?.title).toBe("Skipped by the old app");
+    expect(s.view.todos.t0).toBeUndefined(); // the hub's truth replaced the cache
+    expect(s.confirmed.version).toBe(STATE_VERSION);
   });
 
   it("an ack on one device clears the notice on the other", async () => {

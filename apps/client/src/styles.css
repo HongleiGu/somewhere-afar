@@ -199,3 +199,6 @@ ul { list-style: none; padding: 0; margin: 0; }
 .composer { display: flex; gap: 0.4rem; align-items: flex-end; padding-top: 0.5rem; }
 .composer textarea { flex: 1; resize: none; max-height: 200px; }
 .threads { scrollbar-width: none; }
+.msg.action { border-style: dashed; }
+.msg.action.open { border: 1px solid var(--warn); border-style: solid; }
+.msg.action p { margin-bottom: 0.4rem; }

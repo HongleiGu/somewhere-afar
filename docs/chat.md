@@ -41,8 +41,36 @@ sessions are only the brain's working memory for topics.
 - Each device keeps the last 500 messages per thread. "Earlier messages" pages older ones from
   `GET /v1/chat/:id/messages`.
 
-## Next: Cherry acts (step 2)
+## Cherry acts: the hub's MCP server
 
-In the everyday thread, Cherry can't change anything yet, and her instructions tell her to say
-so. Step 2 gives Hermes an MCP server on the hub with todo and notice tools. She'll add and
-complete todos directly and tell you she did; deleting will need your confirmation.
+Hermes connects to `POST /mcp` on the hub (`apps/hub/src/mcp.ts`, Streamable HTTP, stateless)
+and gets these tools:
+
+| Tool | Does |
+|---|---|
+| `list_todos` | open todos (or all, with `include_done`) |
+| `add_todo`, `update_todo` | title, `due_at` (ISO 8601 with offset), priority, notes |
+| `complete_todo`, `reopen_todo` | |
+| `delete_todo` | **only asks**: puts a *Delete / Keep it* card in the chat. Only your tap deletes |
+| `list_notices`, `dismiss_notice`, `snooze_notice` | the waiting notices |
+
+- Every change is a normal client event posted as Hermes's device, so it's validated, synced and
+  shown live like any other. The pet reacts too; for example, a new todo that's due soon gets a nudge.
+- **An agent token is valid on `/mcp` only.** It's rejected on `/v1` and the WebSocket. That matters
+  because Hermes has a terminal: even if it read its own config, it couldn't use the client API.
+- **Delete is confirmed by the hub, not just by asking in the prompt.** The tool can only propose
+  (`chat.action_proposed`). The card's *Delete* posts `todo.deleted` and `chat.action_decided` from
+  your device, and the first answer wins across devices.
+- A card goes to the thread being answered, or to Everyday if two threads are answering at once.
+
+### Connect Hermes
+
+```sh
+pnpm hub device add hermes --agent   # prints an mcp_servers block with a new agent token
+```
+
+Paste the block into Hermes's `config.yaml` (here `spikes/hermes/data/config.yaml`), restart
+Hermes, and check it with `docker exec <hermes> hermes mcp test cherry`. The URL defaults to
+`http://host.docker.internal:<HUB_PORT>/mcp` (Hermes in Docker, hub on the host); set `MCP_URL`
+to change it. On the VPS the same applies, or use the hub's address on the box. To revoke it:
+`pnpm hub device revoke hermes`.

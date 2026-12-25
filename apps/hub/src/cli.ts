@@ -1,15 +1,24 @@
-// Device management:  pnpm hub device add <name> | list | revoke <id-or-name>
+// Device management:  pnpm hub device add <name> [--agent] | list | revoke <id-or-name>
 import { config } from "./config.ts";
 import { openDb } from "./db.ts";
 import { addDevice, listDevices, revokeDevice } from "./devices.ts";
 
-const [, , group, cmd, arg] = process.argv;
+const [, , group, cmd, arg, flag] = process.argv;
 const db = openDb(config.dbPath);
 
 if (group !== "device") usage();
 switch (cmd) {
   case "add": {
     if (!arg) usage();
+    if (flag === "--agent") {
+      // The brain's token: only valid on /mcp. Hermes runs in Docker, so it reaches the hub's host.
+      const { device, token } = addDevice(db, arg, "agent");
+      const url = process.env.MCP_URL ?? `http://host.docker.internal:${config.port}/mcp`;
+      console.log(`agent ${device.name} (${device.device_id}): may use /mcp only`);
+      console.log("add this to Hermes's config.yaml (keep the token private), then restart Hermes:\n");
+      console.log(`mcp_servers:\n  cherry:\n    url: ${url}\n    headers:\n      Authorization: "Bearer ${token}"`);
+      break;
+    }
     const { device, token } = addDevice(db, arg);
     console.log(`device ${device.name} (${device.device_id})`);
     console.log(`token (shown once, store it in the client):\n${token}`);
@@ -33,6 +42,6 @@ switch (cmd) {
 db.close();
 
 function usage(): never {
-  console.error("usage: device add <name> | device list | device revoke <id-or-name>");
+  console.error("usage: device add <name> [--agent] | device list | device revoke <id-or-name>");
   process.exit(2);
 }

@@ -187,6 +187,7 @@ function Message(props: { m: ChatMessage; now: number; unsent: boolean; onRetry:
       </div>
     );
   }
+  if (m.action) return <ActionCard m={m} />;
   if (m.error) {
     const asked = props.messages.find((x) => x.message_id === m.reply_to);
     return (
@@ -204,6 +205,39 @@ function Message(props: { m: ChatMessage; now: number; unsent: boolean; onRetry:
     <div class="msg cherry">
       <Markdown text={m.text} />
       <span class="meta">{when(m.created_at, now)}</span>
+    </div>
+  );
+}
+
+/** Something Cherry wants to do that needs a yes. Confirm makes the change from this device. */
+function ActionCard({ m }: { m: ChatMessage }) {
+  const a = m.action!;
+  const exists = !!view.value.todos[a.todo_id];
+  const decide = (decision: "confirmed" | "cancelled") => {
+    if (decision === "confirmed" && exists) sync.emit("todo.deleted", { todo_id: a.todo_id });
+    sync.emit("chat.action_decided", { action_id: a.action_id, decision });
+  };
+  return (
+    <div class={`msg cherry action ${a.decision ?? "open"}`}>
+      <p>
+        Delete the todo <strong>{a.title}</strong>?
+      </p>
+      {a.decision === "confirmed" ? (
+        <span class="meta">Deleted</span>
+      ) : a.decision === "cancelled" ? (
+        <span class="meta">Kept</span>
+      ) : !exists ? (
+        <span class="meta">Already gone</span>
+      ) : (
+        <div class="actions">
+          <button class="danger" onClick={() => decide("confirmed")}>
+            Delete
+          </button>
+          <button class="quiet" onClick={() => decide("cancelled")}>
+            Keep it
+          </button>
+        </div>
+      )}
     </div>
   );
 }

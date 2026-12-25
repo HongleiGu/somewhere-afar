@@ -38,6 +38,8 @@ On the tailnet that's `tailscale serve`'s `https://<vps>.<tailnet>.ts.net`. A pl
   1. Load the cached state and the unsent events from IndexedDB, so the app works offline straight away.
   2. Check `GET /health`. On the first run, or if the hub's seq went backwards (it was reset), take the snapshot, ideas and digest list.
   3. Open the WebSocket with `hello {after: seq}`: backlog, `caught_up`, then live events.
+- The cached state records the `STATE_VERSION` that built it. After an update that understands new event
+  types, an older cache is rebuilt from the hub's snapshot once, because the old version skipped those events.
 - Changes are events with a client UUID. They're kept in IndexedDB until the hub echoes them back over
   the socket, and posted only after `welcome`, so an echo can't be missed. Retrying is safe, because the
   hub ignores ids it already has. If the hub rejects one, it's dropped and the reason shows in Settings.
