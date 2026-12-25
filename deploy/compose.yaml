@@ -1,0 +1,42 @@
+# Hermes (the brain) and ntfy (phone push) on the VPS. The hub runs beside them as a
+# systemd service (deploy/deploy.sh). Nothing here listens beyond 127.0.0.1: the
+# outside world reaches the box only through `tailscale serve`.
+#
+#   docker compose -f deploy/compose.yaml --env-file .env up -d     # from the repo root
+name: afar
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:stable
+    command: gateway run
+    restart: unless-stopped
+    # Host network so Hermes reaches the hub's /mcp on 127.0.0.1 (the hub stays off the
+    # docker bridge). The API binds to loopback only.
+    network_mode: host
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY in .env}
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: 127.0.0.1
+      API_SERVER_PORT: "8642"
+      API_SERVER_KEY: ${HERMES_API_KEY:?set HERMES_API_KEY in .env}
+    volumes:
+      - ${AFAR_DATA:?set AFAR_DATA in .env}/hermes:/opt/data   # config.yaml, memories, sessions
+      - ../brain/skills:/opt/data/skills/cherry:ro              # our skills, versioned in the repo
+    shm_size: 1g
+    mem_limit: 2g
+
+  ntfy:
+    image: binwiederhier/ntfy
+    command: serve
+    restart: unless-stopped
+    environment:
+      NTFY_BASE_URL: ${NTFY_PUBLIC_URL:?set NTFY_PUBLIC_URL in .env}
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_LISTEN_HTTP: ":80"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 24h
+    volumes:
+      - ${AFAR_DATA}/ntfy:/var/lib/ntfy
+    ports:
+      - "127.0.0.1:2586:80"
+    mem_limit: 256m
