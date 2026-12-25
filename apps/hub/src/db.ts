@@ -119,6 +119,46 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX ideas_status ON ideas(status, created_at DESC);
   `,
+  `
+  -- Chat. The transcript of every thread is in the event log (chat.sent / replied / failed);
+  -- these tables are its projection. What the brain is given differs by kind:
+  -- "everyday" (one, permanent) gets a fresh run with context built from the hub,
+  -- each "topic" continues its own Hermes session (hermes_session).
+  CREATE TABLE chat_threads (
+    thread_id      TEXT PRIMARY KEY,
+    kind           TEXT NOT NULL,              -- everyday | topic
+    title          TEXT NOT NULL,
+    archived       INTEGER NOT NULL DEFAULT 0,
+    hermes_session TEXT,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT NOT NULL,
+    last_at        TEXT
+  );
+  INSERT INTO chat_threads (thread_id, kind, title, created_at, updated_at)
+    VALUES ('everyday', 'everyday', 'Everyday', strftime('%Y-%m-%dT%H:%M:%fZ'), strftime('%Y-%m-%dT%H:%M:%fZ'));
+  CREATE TABLE chat_messages (
+    message_id TEXT PRIMARY KEY,
+    thread_id  TEXT NOT NULL,
+    role       TEXT NOT NULL,                  -- user | cherry
+    text       TEXT NOT NULL,
+    reply_to   TEXT,
+    error      TEXT,
+    seq        INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX chat_messages_thread ON chat_messages(thread_id, seq);
+  -- One brain run per user message; written with the chat.sent projection, so a crash
+  -- between "received" and "asked Hermes" can't lose a question.
+  CREATE TABLE chat_runs (
+    message_id TEXT PRIMARY KEY,              -- the user message being answered
+    thread_id  TEXT NOT NULL,
+    run_id     TEXT,
+    status     TEXT NOT NULL DEFAULT 'pending',-- pending | running | done | failed
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX chat_runs_open ON chat_runs(status);
+  `,
 ];
 
 export type Db = DatabaseSync;

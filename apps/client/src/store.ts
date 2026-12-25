@@ -30,3 +30,17 @@ sync.onChange(() => {
 /** Re-render things that show relative times. */
 export const clock = signal(Date.now());
 setInterval(() => (clock.value = Date.now()), 30_000);
+
+/** Replies being written right now: user message id -> text so far. Cleared when the reply lands. */
+export const streaming = signal<Record<string, string>>({});
+sync.onDelta((d) => {
+  streaming.value = { ...streaming.value, [d.reply_to]: (streaming.value[d.reply_to] ?? "") + d.delta };
+});
+sync.onEvent((e) => {
+  if (e.type !== "chat.replied" && e.type !== "chat.failed") return;
+  const { reply_to } = e.payload as { reply_to: string };
+  if (reply_to in streaming.value) {
+    const { [reply_to]: _, ...rest } = streaming.value;
+    streaming.value = rest;
+  }
+});

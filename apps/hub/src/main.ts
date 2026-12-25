@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import type { FastifyInstance } from "fastify";
+import { Bus } from "./bus.ts";
+import { Chat } from "./chat.ts";
 import { config } from "./config.ts";
 import { openDb } from "./db.ts";
 import { HermesClient } from "./hermes.ts";
@@ -21,7 +23,14 @@ const pusher = config.ntfy.topic ? new NtfyPusher(config.ntfy.url, config.ntfy.t
 const notifier = new Notifier(store, pusher, config.notify, {
   log: (msg, extra) => server?.log.info(extra ?? {}, msg),
 });
+const bus = new Bus();
+const chat = new Chat(store, brain, bus, {
+  timezone: config.timezone,
+  present: () => notifier.status().present,
+  log: (msg, extra) => server?.log.info(extra ?? {}, msg),
+});
 server = await buildServer(store, {
+  bus,
   logger: config.logger,
   scheduler,
   notifier,
@@ -38,11 +47,13 @@ if (missing(config.petSetDir)) server.log.warn(`no pet set at ${config.petSetDir
 if (!pusher) server.log.warn("NTFY_TOPIC not set: phone push is off (device toasts still work)");
 await scheduler.start();
 await notifier.start();
+chat.start();
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     await scheduler.stop();
     await notifier.stop();
+    await chat.stop();
     await server?.close();
     db.close();
     process.exit(0);

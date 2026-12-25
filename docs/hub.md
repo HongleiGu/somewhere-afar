@@ -38,10 +38,10 @@ Everything that changes state is an **event** (`packages/protocol`):
 - Each event is applied to projection tables (todos, pet_profile, outbox) in the
   same transaction it is stored in; subscribers hear about it after commit.
 - Client events: `todo.created|updated|completed|reopened|deleted`,
-  `pet_profile.updated` (last writer wins per field), `outbox.acked` (first ack wins
+  `pet_profile.updated` (last writer wins per field), `chat.thread_created|thread_updated`, `chat.sent`, `outbox.acked` (first ack wins
   and clears the item on every device), `outbox.snoozed`, `user.focus_started|ended`, `idea.updated` (status / notes).
 - Hub-only events: `outbox.created`, `outbox.delivered`, `job.started|progress|finished`,
-  `digest.ready`, `idea.created`.
+  `digest.ready`, `idea.created`, `chat.replied`, `chat.failed`.
   Clients posting these are rejected.
 
 ## API (all `/v1` routes need `Authorization: Bearer <device token>`)
@@ -61,7 +61,9 @@ Everything that changes state is an **event** (`packages/protocol`):
 | `GET /v1/digests?limit=N` | Digests, newest first (no body) |
 | `GET /v1/digests/:id` | One digest with `body_md` |
 | `GET /v1/ideas?status=new,starred&limit=N` | Research directions from digests, newest first |
-| `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`; `active` = presence heartbeat. |
+| `GET /v1/chat?limit=N` | Every chat thread, and the last N messages of each unarchived one (docs/chat.md) |
+| `GET /v1/chat/:id/messages?before_seq=S&limit=N` | Older messages of one thread |
+| `GET /v1/ws` | Live sync. First frame `{type:"hello", token, after}`; hub replies `welcome`, every event after the cursor, `caught_up`, then live events. `ping` → `pong`; `active` = presence heartbeat. After `caught_up` the hub also sends live-only `chat.delta` frames (a reply being written). |
 
 A new device: `GET /v1/snapshot`, then open the WebSocket with `after = snapshot.seq`.
 A returning device: open the WebSocket with its last seen `seq` (or page `GET /v1/events`).
@@ -116,7 +118,8 @@ Settings are environment variables (repo-root `.env`):
 
 - **Presence**: clients send a heartbeat (`POST /v1/presence` or the WS `active` frame) on
   the first input after idle and then at most every 5 min while the user is active.
-  Being connected is not enough.
+  Posting an event made in the last 5 minutes (sending a message, ticking a todo) counts too;
+  changes queued offline and sent later don't. Being connected is not enough.
 - **Here** → `outbox.delivered {channel:"device"}`: the client shows a toast; the phone
   stays quiet. **Away** → one ntfy push (bursts batched), then `outbox.delivered {channel:"push"}`.
   A toast with no heartbeat after it, once you're away, is pushed too (you'd already left).

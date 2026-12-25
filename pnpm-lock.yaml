@@ -44,6 +44,9 @@ importers:
       preact:
         specifier: ^11.3.0
         version: 11.3.0
+      workbox-core:
+        specifier: ^7.4.1
+        version: 7.4.1
       workbox-precaching:
         specifier: ^7.4.1
         version: 7.4.1

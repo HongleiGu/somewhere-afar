@@ -76,6 +76,12 @@ export function Home() {
                     <a href={`#/digests/${encodeURIComponent(o.ref.slice(7))}`}>read</a>
                   </>
                 )}
+                {o.ref?.startsWith("chat:") && (
+                  <>
+                    {" · "}
+                    <a href={o.ref === "chat:everyday" ? "#/chat" : `#/chat/${encodeURIComponent(o.ref.slice(5))}`}>open</a>
+                  </>
+                )}
               </span>
             </div>
             <div class="actions">

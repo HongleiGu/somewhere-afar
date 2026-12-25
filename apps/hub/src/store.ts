@@ -5,6 +5,9 @@ import {
   type EventType,
   type GetEventsResult,
   type HubEventType,
+  type ChatMessage,
+  type ChatOverview,
+  type ChatThread,
   type Idea,
   type NewEvent,
   type OutboxItem,
@@ -106,6 +109,39 @@ export class Store {
       )
       .all(...(status ?? []), opts.limit ?? 100) as Row[];
     return rows.map(toIdea);
+  }
+
+  /** Every thread (everyday first, then by latest message) and the last `perThread` messages of each unarchived one. */
+  chat(perThread = 50): ChatOverview {
+    return tx(this.db, () => {
+      const threads = (
+        this.db
+          .prepare("SELECT * FROM chat_threads ORDER BY kind = 'everyday' DESC, COALESCE(last_at, created_at) DESC")
+          .all() as Row[]
+      ).map(toThread);
+      const messages = threads
+        .filter((t) => !t.archived)
+        .flatMap((t) => this.messages(t.thread_id, { limit: perThread }));
+      return { threads, messages };
+    });
+  }
+
+  thread(threadId: string): (ChatThread & { hermes_session: string | null }) | null {
+    const r = this.db.prepare("SELECT * FROM chat_threads WHERE thread_id = ?").get(threadId) as Row | undefined;
+    return r ? { ...toThread(r), hermes_session: (r.hermes_session as string | null) ?? null } : null;
+  }
+
+  /** A thread's messages, oldest first: the latest `limit`, or those before `beforeSeq`. */
+  messages(threadId: string, opts: { beforeSeq?: number; limit?: number } = {}): ChatMessage[] {
+    const rows = this.db
+      .prepare("SELECT * FROM chat_messages WHERE thread_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?")
+      .all(threadId, opts.beforeSeq ?? Number.MAX_SAFE_INTEGER, opts.limit ?? 50) as Row[];
+    return rows.reverse().map(toMessage);
+  }
+
+  /** Remember the Hermes session a topic thread continues. Hub-internal, not an event. */
+  setHermesSession(threadId: string, session: string) {
+    this.db.prepare("UPDATE chat_threads SET hermes_session = ? WHERE thread_id = ?").run(session, threadId);
   }
 
   // ------------------------------------------------------------ internals
@@ -225,6 +261,51 @@ export class Store {
         );
         break;
       }
+      case "chat.thread_created": {
+        const p = e.payload as PayloadOf<"chat.thread_created">;
+        db.prepare(
+          "INSERT OR IGNORE INTO chat_threads (thread_id, kind, title, created_at, updated_at) VALUES (?, 'topic', ?, ?, ?)",
+        ).run(p.thread_id, p.title, at, at);
+        break;
+      }
+      case "chat.thread_updated": {
+        const { thread_id, fields } = e.payload as PayloadOf<"chat.thread_updated">;
+        if (fields.title !== undefined) db.prepare("UPDATE chat_threads SET title = ?, updated_at = ? WHERE thread_id = ?").run(fields.title, at, thread_id);
+        if (fields.archived !== undefined) {
+          db.prepare("UPDATE chat_threads SET archived = ?, updated_at = ? WHERE thread_id = ? AND kind = 'topic'").run(
+            fields.archived ? 1 : 0, at, thread_id,
+          );
+        }
+        break;
+      }
+      case "chat.sent": {
+        const p = e.payload as PayloadOf<"chat.sent">;
+        const ins = db
+          .prepare(
+            "INSERT OR IGNORE INTO chat_messages (message_id, thread_id, role, text, seq, created_at) VALUES (?, ?, 'user', ?, ?, ?)",
+          )
+          .run(p.message_id, p.thread_id, p.text, e.seq, at);
+        if (ins.changes) {
+          db.prepare("INSERT OR IGNORE INTO chat_runs (message_id, thread_id, created_at, updated_at) VALUES (?, ?, ?, ?)").run(
+            p.message_id, p.thread_id, at, at,
+          );
+          db.prepare("UPDATE chat_threads SET last_at = ? WHERE thread_id = ?").run(at, p.thread_id);
+        }
+        break;
+      }
+      case "chat.replied":
+      case "chat.failed": {
+        const p = e.payload as { thread_id: string; reply_to: string; message_id?: string; text?: string; error?: string };
+        db.prepare(
+          `INSERT OR IGNORE INTO chat_messages (message_id, thread_id, role, text, reply_to, error, seq, created_at)
+           VALUES (?, ?, 'cherry', ?, ?, ?, ?, ?)`,
+        ).run(p.message_id ?? e.id, p.thread_id, p.text ?? "", p.reply_to, p.error ?? null, e.seq, at);
+        db.prepare("UPDATE chat_runs SET status = ?, updated_at = ? WHERE message_id = ?").run(
+          e.type === "chat.replied" ? "done" : "failed", at, p.reply_to,
+        );
+        db.prepare("UPDATE chat_threads SET last_at = ? WHERE thread_id = ?").run(at, p.thread_id);
+        break;
+      }
       default:
         // user.focus_*, job.*, digest.ready: log-only events, consumed by clients.
         break;
@@ -294,5 +375,30 @@ function toOutbox(r: Row): OutboxItem {
     snoozed_until: (r.snoozed_until as string | null) ?? null,
     notified_at: (r.notified_at as string | null) ?? null,
     pushed_at: (r.pushed_at as string | null) ?? null,
+  };
+}
+
+function toThread(r: Row): ChatThread {
+  return {
+    thread_id: String(r.thread_id),
+    kind: r.kind === "everyday" ? "everyday" : "topic",
+    title: String(r.title),
+    archived: Number(r.archived) === 1,
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+    last_at: (r.last_at as string | null) ?? null,
+  };
+}
+
+function toMessage(r: Row): ChatMessage {
+  return {
+    message_id: String(r.message_id),
+    thread_id: String(r.thread_id),
+    role: r.role === "user" ? "user" : "cherry",
+    text: String(r.text),
+    reply_to: (r.reply_to as string | null) ?? null,
+    error: (r.error as string | null) ?? null,
+    seq: Number(r.seq),
+    created_at: String(r.created_at),
   };
 }

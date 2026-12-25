@@ -164,3 +164,38 @@ ul { list-style: none; padding: 0; margin: 0; }
 .signin input { flex: 1; }
 .notices .meta { display: block; margin-top: 0.15rem; }
 .stage.carried .bubble { opacity: 0; pointer-events: none; }
+
+/* ---------------------------------------------------------------- chat */
+.chat { display: grid; gap: 0.8rem; margin-top: 0.8rem; }
+@media (min-width: 760px) { .chat { grid-template-columns: 190px 1fr; } }
+.threads { display: flex; gap: 0.25rem; overflow-x: auto; }
+@media (min-width: 760px) { .threads { flex-direction: column; overflow: visible; } }
+.threads a {
+  flex: none; text-decoration: none; color: var(--ink); padding: 0.35rem 0.6rem; border-radius: 8px; font-size: 0.9rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16rem;
+}
+.threads a.on { background: var(--line); font-weight: 600; }
+.threads a.new { color: var(--accent); }
+.thread { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 10rem); }
+@media (max-width: 759px) { .thread { height: calc(100vh - 13.5rem); } }
+.thread-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.thread-head h2 { margin: 0 0 0.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.4rem 0.1rem; }
+.msg { max-width: min(38rem, 88%); padding: 0.5rem 0.75rem; border-radius: 14px; overflow-wrap: anywhere; }
+.msg p { margin: 0; white-space: pre-wrap; }
+.msg .meta { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+.msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.msg.user .meta { color: inherit; opacity: 0.75; text-align: right; }
+.msg.cherry { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.msg.failed { border-color: var(--danger); color: var(--danger); }
+.markdown-inline > :first-child { margin-top: 0; }
+.markdown-inline > :last-child { margin-bottom: 0; }
+.markdown-inline pre { overflow-x: auto; background: var(--line); padding: 0.5rem; border-radius: 6px; }
+.thinking { display: flex; gap: 0.3rem; padding: 0.75rem 0.9rem; }
+.thinking span { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite both; }
+.thinking span:nth-child(2) { animation-delay: 0.2s; }
+.thinking span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.composer { display: flex; gap: 0.4rem; align-items: flex-end; padding-top: 0.5rem; }
+.composer textarea { flex: 1; resize: none; max-height: 200px; }
+.threads { scrollbar-width: none; }

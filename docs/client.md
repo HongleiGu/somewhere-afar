@@ -22,6 +22,7 @@ On the tailnet that's `tailscale serve`'s `https://<vps>.<tailnet>.ts.net`. A pl
 
 ## Screens
 
+- **Chat**: the everyday thread and your topic threads (docs/chat.md); replies stream in as Cherry writes them.
 - **Cherry**: the pet, what she's doing, open notices (done / snooze 1 h), focus mode (25/50/90 min) and running jobs.
 - **Todos**: add with a due time and priority, tick, edit, delete; done items are folded away.
 - **Digest**: the paper-scout digests, rendered from markdown (sanitized) and cached once read.
@@ -60,6 +61,5 @@ On the tailnet that's `tailscale serve`'s `https://<vps>.<tailnet>.ts.net`. A pl
 
 ## Not yet
 
-- Chat with Cherry: needs a hub route to Hermes.
 - The Tauri shell: tray icon, autostart, native toasts, and the transparent always-on-top pet window
   that walks along the taskbar.

@@ -16,10 +16,19 @@ export type HermesRun = {
   output?: string;
   usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
   error?: string;
+  /** The conversation this run belongs to; pass it to a later run to continue it. */
+  session_id?: string;
+};
+
+export type RunOptions = {
+  idempotencyKey?: string;
+  instructions?: string;
+  /** Continue this Hermes session (its memory of the conversation so far). */
+  sessionId?: string;
 };
 
 export interface Brain {
-  startRun(input: string, opts?: { idempotencyKey?: string; instructions?: string }): Promise<string>;
+  startRun(input: string, opts?: RunOptions): Promise<string>;
   /** Resolves when the stream ends; onEvent sees every event in order. */
   followRun(runId: string, onEvent: (e: HermesEvent) => void, signal?: AbortSignal): Promise<void>;
   getRun(runId: string): Promise<HermesRun | null>;
@@ -35,14 +44,18 @@ export class HermesClient implements Brain {
     return { Authorization: `Bearer ${this.apiKey}`, ...extra };
   }
 
-  async startRun(input: string, opts: { idempotencyKey?: string; instructions?: string } = {}) {
+  async startRun(input: string, opts: RunOptions = {}) {
     const res = await fetch(`${this.baseUrl}/v1/runs`, {
       method: "POST",
       headers: this.headers({
         "Content-Type": "application/json",
         ...(opts.idempotencyKey && { "Idempotency-Key": opts.idempotencyKey }),
       }),
-      body: JSON.stringify({ input, ...(opts.instructions && { instructions: opts.instructions }) }),
+      body: JSON.stringify({
+        input,
+        ...(opts.instructions && { instructions: opts.instructions }),
+        ...(opts.sessionId && { session_id: opts.sessionId }),
+      }),
     });
     const body = (await res.json().catch(() => ({}))) as { run_id?: string; error?: unknown };
     if (!res.ok || !body.run_id) throw new Error(`hermes POST /v1/runs ${res.status}: ${JSON.stringify(body)}`);

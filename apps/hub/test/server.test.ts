@@ -190,3 +190,48 @@ describe("static", () => {
     await s.close();
   });
 });
+
+describe("chat over HTTP and the socket", () => {
+  it("forwards live chat.delta frames after caught_up, and serves the transcript", async () => {
+    const { Bus } = await import("../src/bus.ts");
+    const bus = new Bus();
+    const s = await buildServer(store, { bus });
+    await s.listen({ host: "127.0.0.1", port: 0 });
+    const at = `127.0.0.1:${(s.server.address() as AddressInfo).port}`;
+    bus.send({ type: "chat.delta", thread_id: "everyday", reply_to: "m0", delta: "before anyone listened" });
+
+    const ws = new WebSocket(`ws://${at}/v1/ws`);
+    const frames: WsHubFrame[] = [];
+    ws.on("message", (raw) => frames.push(JSON.parse(String(raw))));
+    await new Promise<void>((r) => ws.on("open", () => r()));
+    ws.send(JSON.stringify({ type: "hello", token, after: 0 }));
+    for (let i = 0; i < 100 && !frames.some((f) => f.type === "caught_up"); i++) await new Promise((r) => setTimeout(r, 10));
+    bus.send({ type: "chat.delta", thread_id: "everyday", reply_to: "m1", delta: "Hel" });
+    for (let i = 0; i < 100 && !frames.some((f) => f.type === "chat.delta"); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(frames.filter((f) => f.type === "chat.delta")).toEqual([
+      { type: "chat.delta", thread_id: "everyday", reply_to: "m1", delta: "Hel" },
+    ]);
+    ws.close();
+
+    store.appendClient("laptop", [ev("chat.sent", { thread_id: "everyday", message_id: "m1", text: "hi" })]);
+    const overview = (await s.inject({ url: "/v1/chat", headers: auth() })).json();
+    expect(overview.threads.map((t: { thread_id: string }) => t.thread_id)).toEqual(["everyday"]);
+    expect(overview.messages).toMatchObject([{ message_id: "m1", role: "user", text: "hi" }]);
+    const page = (await s.inject({ url: "/v1/chat/everyday/messages?before_seq=999", headers: auth() })).json();
+    expect(page.messages).toHaveLength(1);
+    expect((await s.inject({ url: "/v1/chat/nope/messages", headers: auth() })).statusCode).toBe(404);
+    await s.close();
+  });
+});
+
+describe("presence from posted events", () => {
+  const lastActive = () =>
+    (store.db.prepare("SELECT last_active_at AS t FROM devices WHERE name = 'laptop'").get() as { t: string | null }).t;
+  it("a fresh event marks the device active; one queued offline doesn't", async () => {
+    const old = { ...ev("todo.created", { todo_id: "a", title: "queued" }), created_at: new Date(Date.now() - 3_600_000).toISOString() };
+    await app.inject({ method: "POST", url: "/v1/events", headers: auth(), payload: { events: [old] } });
+    expect(lastActive()).toBeNull();
+    await app.inject({ method: "POST", url: "/v1/events", headers: auth(), payload: { events: [ev("chat.sent", { thread_id: "everyday", message_id: "m1", text: "hi" })] } });
+    expect(lastActive()).not.toBeNull();
+  });
+});

@@ -29,6 +29,13 @@ export const PetProfileFields = z
   })
   .partial();
 
+/** The permanent everyday thread. Every other thread is a topic, created by a client. */
+export const EVERYDAY_THREAD = "everyday";
+const chatText = z.string().trim().min(1).max(20_000);
+export const ChatThreadFields = z
+  .object({ title: z.string().trim().min(1).max(200), archived: z.boolean() })
+  .partial();
+
 export const IdeaStatus = z.enum(["new", "starred", "doing", "done", "dismissed"]);
 export const IdeaFields = z.object({ status: IdeaStatus, notes: z.string().max(10_000) }).partial();
 
@@ -45,6 +52,11 @@ export const ClientPayloads = {
   "user.focus_started": z.object({ minutes: z.number().int().min(1).max(600) }),
   "user.focus_ended": z.object({}),
   "idea.updated": z.object({ idea_id: id, fields: IdeaFields }),
+  /** A topic thread (its own Hermes session). The everyday thread always exists. */
+  "chat.thread_created": z.object({ thread_id: id, title: z.string().trim().min(1).max(200) }),
+  "chat.thread_updated": z.object({ thread_id: id, fields: ChatThreadFields }),
+  /** A message from the user; the hub answers with chat.replied or chat.failed. */
+  "chat.sent": z.object({ thread_id: id, message_id: id, text: chatText }),
 } as const;
 
 /** Events only the hub emits (clients posting these are rejected). */
@@ -78,6 +90,9 @@ export const HubPayloads = {
     novelty: z.enum(["none_found", "partly", "done", "unknown"]),
     novelty_note: z.string().max(2_000).optional(),
   }),
+  /** Cherry's answer to a chat.sent (streamed live as chat.delta frames first). */
+  "chat.replied": z.object({ thread_id: id, message_id: id, reply_to: id, text: z.string().max(100_000) }),
+  "chat.failed": z.object({ thread_id: id, reply_to: id, error: z.string().max(1_000) }),
 } as const;
 
 export type ClientEventType = keyof typeof ClientPayloads;
@@ -196,6 +211,35 @@ export type Digest = {
   created_at: string;
 };
 
+// ---------------------------------------------------------------- chat
+
+export type ChatThread = {
+  thread_id: string;
+  kind: "everyday" | "topic";
+  title: string;
+  archived: boolean;
+  created_at: string;
+  updated_at: string;
+  /** Time of the latest message, for ordering. */
+  last_at: string | null;
+};
+
+export type ChatMessage = {
+  message_id: string;
+  thread_id: string;
+  role: "user" | "cherry";
+  text: string;
+  /** For Cherry's messages: the user message answered. */
+  reply_to: string | null;
+  /** Set when Cherry couldn't answer (text is then empty). */
+  error: string | null;
+  seq: number;
+  created_at: string;
+};
+
+/** GET /v1/chat: every thread, and the latest messages of each unarchived one (oldest first). */
+export type ChatOverview = { threads: ChatThread[]; messages: ChatMessage[] };
+
 export type JobRunStatus = "pending" | "running" | "completed" | "silent" | "failed" | "missed";
 
 /** GET /v1/jobs: each schedule with its next slot and last run. POST /v1/jobs/:name/run starts one now. */
@@ -255,5 +299,7 @@ export type WsHubFrame =
   | { type: "welcome"; device_id: string; protocol: number }
   | { type: "event"; event: StoredEvent }
   | { type: "caught_up"; seq: number }
+  /** Live text of a reply being written. Not stored: the finished reply arrives as chat.replied. */
+  | { type: "chat.delta"; thread_id: string; reply_to: string; delta: string }
   | { type: "pong" }
   | { type: "error"; error: string };

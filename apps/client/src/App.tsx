@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { pendingCount, status, view } from "./store.ts";
 import { Home } from "./views/Home.tsx";
+import { Chat } from "./views/Chat.tsx";
 import { Todos } from "./views/Todos.tsx";
 import { Digests } from "./views/Digests.tsx";
 import { Ideas } from "./views/Ideas.tsx";
@@ -11,6 +12,7 @@ addEventListener("hashchange", () => (route.value = location.hash));
 
 const TABS = [
   { path: "", label: "Cherry", icon: "🍒" },
+  { path: "chat", label: "Chat", icon: "💬" },
   { path: "todos", label: "Todos", icon: "☑" },
   { path: "digests", label: "Digest", icon: "📰" },
   { path: "ideas", label: "Ideas", icon: "💡" },
@@ -58,7 +60,9 @@ export function App() {
             This device's token was revoked. <a href="#/settings">Sign out</a> and connect again with a new one.
           </p>
         )}
-        {tab === "todos" ? (
+        {tab === "chat" ? (
+          <Chat id={arg ? decodeURIComponent(arg) : undefined} />
+        ) : tab === "todos" ? (
           <Todos />
         ) : tab === "digests" ? (
           <Digests id={arg ? decodeURIComponent(arg) : undefined} />

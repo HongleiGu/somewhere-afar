@@ -1,7 +1,20 @@
 // The client's copy of the hub's state, rebuilt from events with the same rules as the
 // hub's projections (apps/hub/src/store.ts). `confirmed` is what the hub has acknowledged
 // (up to `seq`); the UI shows `confirmed` plus the events still waiting to be sent.
-import type { Digest, Idea, NewEvent, OutboxItem, PayloadOf, Snapshot, StoredEvent, Todo } from "@afar/protocol";
+import {
+  EVERYDAY_THREAD,
+  type ChatMessage,
+  type ChatOverview,
+  type ChatThread,
+  type Digest,
+  type Idea,
+  type NewEvent,
+  type OutboxItem,
+  type PayloadOf,
+  type Snapshot,
+  type StoredEvent,
+  type Todo,
+} from "@afar/protocol";
 
 export type Job = { job_id: string; kind: string; title: string; started_at: string; tool?: string };
 
@@ -17,9 +30,42 @@ export type State = {
   jobs: Record<string, Job>;
   /** Focus mode end, as an ISO time, or null. */
   focusUntil: string | null;
+  threads: Record<string, ChatThread>;
+  /** Each thread's messages, oldest first (the latest MAX_MESSAGES kept on the device). */
+  messages: Record<string, ChatMessage[]>;
+  /** False until the chat overview was fetched once (also true of caches from before chat). */
+  chatLoaded: boolean;
 };
 
-export const EMPTY: State = { seq: 0, todos: {}, outbox: {}, profile: {}, ideas: {}, digests: {}, jobs: {}, focusUntil: null };
+export const MAX_MESSAGES = 500;
+
+const EVERYDAY: ChatThread = {
+  thread_id: EVERYDAY_THREAD, kind: "everyday", title: "Everyday", archived: false,
+  created_at: "1970-01-01T00:00:00.000Z", updated_at: "1970-01-01T00:00:00.000Z", last_at: null,
+};
+
+export const EMPTY: State = {
+  seq: 0, todos: {}, outbox: {}, profile: {}, ideas: {}, digests: {}, jobs: {}, focusUntil: null,
+  threads: { [EVERYDAY_THREAD]: EVERYDAY }, messages: {}, chatLoaded: false,
+};
+
+/** Add (or fill in) the chat overview from GET /v1/chat, keeping anything already here. */
+export function withChat(s: State, chat: ChatOverview): State {
+  const threads = { ...s.threads };
+  for (const t of chat.threads) threads[t.thread_id] = { ...t, ...pickNewer(s.threads[t.thread_id], t) };
+  let messages = s.messages;
+  for (const m of chat.messages) messages = addMessage(messages, m);
+  return { ...s, threads, messages, chatLoaded: true };
+}
+const pickNewer = (a: ChatThread | undefined, b: ChatThread) => (a && a.updated_at > b.updated_at ? a : b);
+
+/** Insert a message into its thread, by seq, once. */
+export function addMessage(all: State["messages"], m: ChatMessage): State["messages"] {
+  const list = all[m.thread_id] ?? [];
+  if (list.some((x) => x.message_id === m.message_id)) return all;
+  const next = [...list, m].sort((a, b) => a.seq - b.seq);
+  return { ...all, [m.thread_id]: next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next };
+}
 
 export function fromSnapshot(s: Snapshot, ideas: Idea[] = [], digests: Digest[] = []): State {
   return {
@@ -38,6 +84,10 @@ export function toSnapshot(s: State): Snapshot {
   return { seq: s.seq, todos: Object.values(s.todos), pet_profile: s.profile, outbox: Object.values(s.outbox) };
 }
 
+const touched = (s: State, threadId: string, at: string): State => {
+  const t = s.threads[threadId];
+  return t ? { ...s, threads: { ...s.threads, [threadId]: { ...t, last_at: at } } } : s;
+};
 const set = <T>(rec: Record<string, T>, k: string, v: T) => ({ ...rec, [k]: v });
 const drop = <T>(rec: Record<string, T>, k: string) => {
   const { [k]: _, ...rest } = rec;
@@ -54,6 +104,33 @@ export function apply(s: State, e: StoredEvent): State {
 
 function reduce(s: State, e: StoredEvent, at: string): State {
   switch (e.type) {
+    case "chat.thread_created": {
+      const p = e.payload as PayloadOf<"chat.thread_created">;
+      if (s.threads[p.thread_id]) return s;
+      const t: ChatThread = { thread_id: p.thread_id, kind: "topic", title: p.title, archived: false, created_at: at, updated_at: at, last_at: null };
+      return { ...s, threads: set(s.threads, p.thread_id, t) };
+    }
+    case "chat.thread_updated": {
+      const { thread_id, fields } = e.payload as PayloadOf<"chat.thread_updated">;
+      const t = s.threads[thread_id];
+      if (!t) return s;
+      const archived = t.kind === "topic" && fields.archived !== undefined ? fields.archived : t.archived;
+      return { ...s, threads: set(s.threads, thread_id, { ...t, ...(fields.title && { title: fields.title }), archived, updated_at: at }) };
+    }
+    case "chat.sent": {
+      const p = e.payload as PayloadOf<"chat.sent">;
+      const m: ChatMessage = { message_id: p.message_id, thread_id: p.thread_id, role: "user", text: p.text, reply_to: null, error: null, seq: e.seq, created_at: at };
+      return touched({ ...s, messages: addMessage(s.messages, m) }, p.thread_id, at);
+    }
+    case "chat.replied":
+    case "chat.failed": {
+      const p = e.payload as { thread_id: string; reply_to: string; message_id?: string; text?: string; error?: string };
+      const m: ChatMessage = {
+        message_id: p.message_id ?? e.id, thread_id: p.thread_id, role: "cherry", text: p.text ?? "",
+        reply_to: p.reply_to, error: p.error ?? null, seq: e.seq, created_at: at,
+      };
+      return touched({ ...s, messages: addMessage(s.messages, m) }, p.thread_id, at);
+    }
     case "todo.created": {
       const p = e.payload as PayloadOf<"todo.created">;
       if (s.todos[p.todo_id]) return s;

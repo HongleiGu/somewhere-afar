@@ -11,9 +11,13 @@ import {
   type WsHubFrame,
 } from "@afar/protocol";
 import { authenticate, bearer, markActive, type Device } from "./devices.ts";
+import type { Bus } from "./bus.ts";
 import type { Notifier } from "./notifier.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { Store } from "./store.ts";
+
+/** A posted event this recent counts as the user being at that device. */
+const FRESH_MS = 5 * 60_000;
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -26,6 +30,8 @@ export type ServerOptions = {
   helloTimeoutMs?: number;
   scheduler?: Scheduler;
   notifier?: Notifier;
+  /** Live frames (chat.delta) for connected devices. */
+  bus?: Bus;
   /** The built PWA, served at / (same origin as the API: no CORS, and the tailnet URL is the app URL). */
   clientDir?: string | null;
   /** A CharacterForge pet set, served at /pet-set/. Public like the app shell: it's only art. */
@@ -64,7 +70,14 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
     v1.post("/events", async (req, reply) => {
       const body = PostEventsBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: body.error.issues });
-      return store.appendClient(req.device.device_id, body.data.events);
+      const result = store.appendClient(req.device.device_id, body.data.events);
+      // Something the user just did here (sent a message, ticked a todo) is presence too.
+      // Changes queued offline and flushed later aren't: only events made in the last few minutes.
+      const fresh = body.data.events.some(
+        (e, i) => result.results[i]?.status === "accepted" && Date.now() - Date.parse(e.created_at) < FRESH_MS,
+      );
+      if (fresh) markActive(store.db, req.device.device_id);
+      return result;
     });
 
     v1.get<{ Querystring: { after?: string; limit?: string } }>("/events", async (req, reply) => {
@@ -92,6 +105,23 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
       markActive(store.db, req.device.device_id);
       return reply.code(204).send();
     });
+
+    v1.get<{ Querystring: { limit?: string } }>("/chat", async (req) =>
+      store.chat(Math.min(Number(req.query.limit ?? 50) || 50, 200)),
+    );
+    v1.get<{ Params: { id: string }; Querystring: { before_seq?: string; limit?: string } }>(
+      "/chat/:id/messages",
+      async (req, reply) => {
+        if (!store.thread(req.params.id)) return reply.code(404).send({ error: "no such thread" });
+        const before = Number(req.query.before_seq);
+        return {
+          messages: store.messages(req.params.id, {
+            ...(Number.isInteger(before) && before > 0 && { beforeSeq: before }),
+            limit: Math.min(Number(req.query.limit ?? 50) || 50, 200),
+          }),
+        };
+      },
+    );
 
     const notifier = opts.notifier;
     if (notifier) {
@@ -124,7 +154,7 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
       });
     }
 
-    v1.get("/ws", { websocket: true }, (socket) => liveSync(socket, store, opts.helloTimeoutMs ?? 5000));
+    v1.get("/ws", { websocket: true }, (socket) => liveSync(socket, store, opts.helloTimeoutMs ?? 5000, opts.bus));
   }, { prefix: "/v1" });
 
   return app;
@@ -137,7 +167,7 @@ export async function buildServer(store: Store, opts: ServerOptions = {}): Promi
  * Live events that arrive while the backlog is being sent are buffered so the
  * client sees each seq exactly once and in order.
  */
-function liveSync(socket: WebSocket, store: Store, helloTimeoutMs: number) {
+function liveSync(socket: WebSocket, store: Store, helloTimeoutMs: number, bus?: Bus) {
   const send = (f: WsHubFrame) => socket.readyState === socket.OPEN && socket.send(JSON.stringify(f));
   let device: Device | null = null;
   let unsubscribe: (() => void) | null = null;
@@ -195,6 +225,15 @@ function liveSync(socket: WebSocket, store: Store, helloTimeoutMs: number) {
     }
     catchingUp = false;
     send({ type: "caught_up", seq: sent });
+    // Live-only frames start after catch-up: a reply being typed now, never replayed.
+    const offBus = bus?.on((f) => send(f));
+    if (offBus) {
+      const prev = unsubscribe;
+      unsubscribe = () => {
+        prev?.();
+        offBus();
+      };
+    }
   });
 
   socket.on("close", () => {

@@ -8,6 +8,8 @@
 //
 // Browser APIs come in as `deps` so tests run it against fakes.
 import type {
+  ChatMessage,
+  ChatOverview,
   Digest,
   GetEventsResult,
   Idea,
@@ -20,7 +22,7 @@ import type {
   WsHubFrame,
   ClientEventType,
 } from "@afar/protocol";
-import { EMPTY, apply, fromSnapshot, withPending, type State } from "./state.ts";
+import { EMPTY, addMessage, apply, fromSnapshot, withChat, withPending, type State } from "./state.ts";
 
 export type KV = {
   get<T>(key: string): Promise<T | undefined>;
@@ -59,6 +61,7 @@ export type Status =
   | "bad_token";
 
 export type EventMeta = { live: boolean };
+export type ChatDelta = { thread_id: string; reply_to: string; delta: string };
 
 const PRESENCE_EVERY_MS = 5 * 60_000;
 const PING_EVERY_MS = 30_000;
@@ -85,6 +88,7 @@ export class Sync {
   private changeFns = new Set<() => void>();
   private eventFns = new Set<(e: StoredEvent, m: EventMeta) => void>();
   private readyFns = new Set<(s: State) => void>();
+  private deltaFns = new Set<(d: ChatDelta) => void>();
 
   constructor(private deps: SyncDeps) {}
 
@@ -120,6 +124,11 @@ export class Sync {
     this.readyFns.add(fn);
     return () => this.readyFns.delete(fn);
   }
+  /** Live text of a reply being written (never replayed; the finished reply is an event). */
+  onDelta(fn: (d: ChatDelta) => void) {
+    this.deltaFns.add(fn);
+    return () => this.deltaFns.delete(fn);
+  }
   private changed() {
     for (const fn of this.changeFns) fn();
   }
@@ -134,7 +143,9 @@ export class Sync {
   async open() {
     const kv = this.deps.kv;
     this.token = (await kv.get<string>("token")) ?? null;
-    this.confirmed = (await kv.get<State>("state")) ?? EMPTY;
+    // Caches from older versions lack newer fields: fill them in from EMPTY.
+    const cached = await kv.get<State>("state");
+    this.confirmed = cached ? { ...EMPTY, ...cached, threads: { ...EMPTY.threads, ...cached.threads } } : EMPTY;
     this.pending = (await kv.get<NewEvent[]>("pending")) ?? [];
     this.notifier = (await kv.get<NotifierStatus>("notifier")) ?? null;
     this.status = this.token ? "offline" : "signed_out";
@@ -195,6 +206,8 @@ export class Sync {
       if (gen !== this.gen) return;
       if (health.seq < this.confirmed.seq || this.confirmed.seq === 0) await this.bootstrap(gen);
       if (gen !== this.gen) return;
+      if (!this.confirmed.chatLoaded) await this.loadChat(gen);
+      if (gen !== this.gen) return;
       void this.refreshNotifier();
     } catch (e) {
       if (gen !== this.gen) return;
@@ -213,8 +226,31 @@ export class Sync {
     ]);
     if (gen !== this.gen) return;
     this.confirmed = fromSnapshot(snap, ideas, digests);
+    await this.loadChat(gen);
     await this.deps.kv.set("state", this.confirmed);
     this.reset();
+  }
+
+  private async loadChat(gen: number) {
+    const chat = await this.json<ChatOverview>("/v1/chat").catch(() => null);
+    if (!chat || gen !== this.gen) return;
+    this.confirmed = withChat(this.confirmed, chat);
+    await this.deps.kv.set("state", this.confirmed);
+    this.changed();
+  }
+
+  /** Older messages of a thread, before the oldest one on this device. Returns how many came. */
+  async olderMessages(threadId: string): Promise<number> {
+    const oldest = this.confirmed.messages[threadId]?.[0]?.seq;
+    const q = oldest ? `?before_seq=${oldest}&limit=50` : "?limit=50";
+    const { messages } = await this.json<{ messages: ChatMessage[] }>(`/v1/chat/${encodeURIComponent(threadId)}/messages${q}`);
+    let all = this.confirmed.messages;
+    for (const m of messages) all = addMessage(all, m);
+    // addMessage keeps the newest MAX_MESSAGES; history beyond that stays on the hub.
+    this.confirmed = { ...this.confirmed, messages: all };
+    this.save();
+    this.changed();
+    return messages.length;
   }
 
   private openSocket(gen: number) {
@@ -264,6 +300,9 @@ export class Sync {
         void this.flush();
         return;
       case "pong":
+        return;
+      case "chat.delta":
+        for (const fn of this.deltaFns) fn(f);
         return;
       case "error":
         this.lastError = f.error;
