@@ -170,6 +170,27 @@ describe("sync client", () => {
     await until(() => b.status === "bad_token", "bad_token");
   });
 
+  it("a new connect link switches device, also from a revoked token, and starts clean", async () => {
+    const kv = memoryKV();
+    const s = client(kv);
+    await s.signIn(addDevice(store.db, "phone").token);
+    await until(() => s.status === "live");
+    s["disconnect"]();
+    s.emit("todo.created", { todo_id: "t1", title: "Unsent, made as the phone" });
+    revokeDevice(store.db, "phone");
+    await s.signIn(addDevice(store.db, "laptop").token); // while signed in, without signing out first
+    await until(() => s.status === "live");
+    expect(s.pending).toEqual([]);
+    expect(s.view.todos.t1).toBeUndefined();
+    expect(kv.data.get("token")).toBe(s["token"]);
+    const seen = store.db.prepare("SELECT last_seen_at AS t FROM devices WHERE name = 'laptop'").get() as { t: string | null };
+    expect(seen.t).not.toBeNull();
+    // The old socket is gone: one session is live, as the laptop.
+    s.emit("todo.created", { todo_id: "t2", title: "As the laptop" });
+    await until(() => s.pending.length === 0, "echo");
+    expect(store.db.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'todo.created'").get()).toEqual({ n: 1 });
+  });
+
   it("presence goes over the socket, at most every 5 minutes", async () => {
     let now = Date.parse("2026-12-24T10:00:00Z");
     const token = addDevice(store.db, "laptop").token;

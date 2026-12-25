@@ -2,6 +2,7 @@ import { render } from "preact";
 import { registerSW } from "virtual:pwa-register";
 import type { PayloadOf } from "@afar/protocol";
 import { App } from "./App.tsx";
+import { connectToken } from "./connect.ts";
 import { sync } from "./store.ts";
 import { noteInput, toast } from "./notify.ts";
 import { loadPetSet, onNudge, startPet } from "./pet/live.ts";
@@ -48,14 +49,22 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") sync.wake();
 });
 
-// A connect link from `pnpm hub device add` (#/connect/<token>): sign in, then drop the token from the URL.
-const connect = location.hash.match(/^#\/connect\/([^/]+)$/);
-if (connect) history.replaceState(null, "", `${location.pathname}#/`);
-void sync.open().then(async () => {
-  if (!connect) return;
+const opened = sync.open();
+
+// A connect link from `pnpm hub device add` (#/connect/<token>): drop the token from the URL, then
+// sign in with it. Also when the app is already open (pasting the link into the same tab only
+// changes the hash), and when it's signed in as another device (it switches; signIn starts clean).
+async function takeConnectLink() {
+  const token = connectToken(location.hash);
+  if (!token) return;
+  history.replaceState(null, "", `${location.pathname}#/`);
+  dispatchEvent(new HashChangeEvent("hashchange")); // replaceState doesn't fire it; the router listens
+  await opened;
   try {
-    await sync.signIn(decodeURIComponent(connect[1]!));
+    await sync.signIn(token);
   } catch (e) {
     alert(`Couldn't connect: ${e instanceof Error ? e.message : String(e)}`);
   }
-});
+}
+addEventListener("hashchange", () => void takeConnectLink());
+void takeConnectLink();
