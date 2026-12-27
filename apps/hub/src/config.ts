@@ -38,6 +38,10 @@ export const config = {
     topic: env.NTFY_TOPIC ?? "",
     token: env.NTFY_TOKEN ?? "",
   },
+  /** A command that sends its stdin to WeChat (on the VPS: Hermes's weixin plugin). Empty = off. */
+  wechatSendCmd: env.WECHAT_SEND_CMD ?? "",
+  /** The app's address, for links in messages sent elsewhere (WeChat). */
+  appUrl: env.APP_URL ?? "",
   notify: {
     timezone,
     quiet: parseQuiet(env.NOTIFY_QUIET ?? "23:00-08:00"),

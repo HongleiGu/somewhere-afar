@@ -240,6 +240,7 @@ export class Store {
       case "outbox.delivered": {
         const { outbox_id, channel } = e.payload as PayloadOf<"outbox.delivered">;
         if (channel === "device") db.prepare("UPDATE outbox SET notified_at = ? WHERE outbox_id = ?").run(at, outbox_id);
+        else if (channel === "wechat") db.prepare("UPDATE outbox SET wechat_at = ? WHERE outbox_id = ?").run(at, outbox_id);
         else db.prepare("UPDATE outbox SET pushed_at = ?, push_count = push_count + 1 WHERE outbox_id = ?").run(at, outbox_id);
         break;
       }

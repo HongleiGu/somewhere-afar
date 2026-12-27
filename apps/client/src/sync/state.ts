@@ -206,7 +206,7 @@ function reduce(s: State, e: StoredEvent, at: string): State {
     case "outbox.delivered": {
       const { outbox_id, channel } = e.payload as PayloadOf<"outbox.delivered">;
       const o = s.outbox[outbox_id];
-      if (!o) return s;
+      if (!o || channel === "wechat") return s; // a WeChat copy changes nothing on the devices
       const mark = channel === "device" ? { notified_at: at } : { pushed_at: at };
       return { ...s, outbox: set(s.outbox, outbox_id, { ...o, ...mark }) };
     }

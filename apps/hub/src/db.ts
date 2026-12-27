@@ -166,6 +166,10 @@ const MIGRATIONS: string[] = [
   -- shown as a card in the thread: JSON {action_id, kind, todo_id, title, decision}.
   ALTER TABLE chat_messages ADD COLUMN action TEXT;
   `,
+  `
+  -- A digest's WeChat copy was sent (outbox.delivered channel "wechat"); see wechat.ts.
+  ALTER TABLE outbox ADD COLUMN wechat_at TEXT;
+  `,
 ];
 
 export type Db = DatabaseSync;

@@ -72,7 +72,7 @@ export const HubPayloads = {
     ref: z.string().max(200).optional(), // e.g. "digest:2026-12-23"
   }),
   /** The notifier showed an outbox item: "device" = toast on an active client, "push" = phone (ntfy). */
-  "outbox.delivered": z.object({ outbox_id: id, channel: z.enum(["device", "push"]) }),
+  "outbox.delivered": z.object({ outbox_id: id, channel: z.enum(["device", "push", "wechat"]) }),
   "job.started": z.object({ job_id: id, kind: z.string().max(50), title }),
   "job.progress": z.object({ job_id: id, tool: z.string().max(100), preview: z.string().max(300).optional() }),
   "job.finished": z.object({

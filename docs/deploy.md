@@ -63,6 +63,30 @@ ssh afar 'bash ~/somewhere-afar/deploy/deploy.sh'    # pulls, installs, builds, 
 A run that changes nothing is safe. The agent token and the model are only set once.
 To try changes before pushing, copy the changed files over and run with `--no-pull`.
 
+## WeChat
+
+Hermes's official `weixin` plugin connects a WeChat bot through Tencent's iLink Bot API. You
+chat with it in a WeChat DM. Each digest is also copied there, word for word: the hub runs
+`hermes send --to weixin`, so no LLM is involved.
+
+1. `ssh -t afar 'docker exec -it afar-hermes-1 hermes gateway setup'`. Pick **Weixin**, scan
+   the QR code with WeChat, set DMs to **pairing** and groups to **disabled**, and make your
+   DM the home channel. Then `docker restart afar-hermes-1`.
+2. Message the bot. It replies with a code. Approve it:
+   `ssh afar 'docker exec afar-hermes-1 hermes pairing approve weixin <code>'`.
+3. Run `deploy.sh` again. It sees the home channel and sets `WECHAT_SEND_CMD`.
+
+- **It needs you to message it now and then.** iLink only lets the bot send while the chat's
+  session token is fresh, and that only refreshes when *you* message the bot. If a send fails,
+  the hub retries 4 times, 10 minutes apart. Then it leaves a quiet note in Cherry's bubble.
+  The digest is still in the app and on ntfy, so WeChat is only ever a copy.
+- **WeChat chats stay in Hermes.** They don't appear in the app's threads. Todos you change
+  there still sync, because the bot uses the hub's tools.
+- **The digest text goes through Tencent.** It's papers and ideas, nothing private. Don't
+  copy anything else this way without deciding that again.
+- **Groups stay disabled,** and DMs need pairing. Whoever can message the bot can use Cherry's
+  tools and her terminal in the container. Open a group only by allowlist.
+
 ## Day to day
 
 ```sh

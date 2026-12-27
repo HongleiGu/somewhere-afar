@@ -117,6 +117,7 @@ Settings are environment variables (repo-root `.env`):
 | `NOTIFY_URGENT_ESCALATE_MINUTES` | 10 | Urgent toast not acked → push too |
 | `NOTIFY_URGENT_REPEAT_MINUTES` | 30 | Urgent push not acked → once more |
 | `NOTIFY_CLICK_URL` | | Opened when a push is tapped (the PWA, later) |
+| `WECHAT_SEND_CMD` | (empty = off) | A command that sends its stdin to WeChat. Each digest goes there once, after quiet hours and focus (`apps/hub/src/wechat.ts`). On the VPS: `docker exec -i afar-hermes-1 hermes send --to weixin -f -` |
 
 - **Presence**: clients send a heartbeat (`POST /v1/presence` or the WS `active` frame) on
   the first input after idle and then at most every 5 min while the user is active.

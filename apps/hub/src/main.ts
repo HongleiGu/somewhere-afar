@@ -10,6 +10,7 @@ import { Scheduler } from "./scheduler.ts";
 import { SCHEDULES } from "./schedules.ts";
 import { buildServer } from "./server.ts";
 import { Store } from "./store.ts";
+import { commandSender, WeChatForwarder } from "./wechat.ts";
 
 const db = openDb(config.dbPath);
 const store = new Store(db);
@@ -23,6 +24,16 @@ const pusher = config.ntfy.topic ? new NtfyPusher(config.ntfy.url, config.ntfy.t
 const notifier = new Notifier(store, pusher, config.notify, {
   log: (msg, extra) => server?.log.info(extra ?? {}, msg),
 });
+const wechat = config.wechatSendCmd
+  ? new WeChatForwarder(store, commandSender(config.wechatSendCmd), {
+      hold: () => {
+        const s = notifier.status();
+        return s.quiet || s.focus;
+      },
+      ...(config.appUrl && { appUrl: config.appUrl }),
+      log: (msg, extra) => server?.log.info(extra ?? {}, msg),
+    })
+  : null;
 const bus = new Bus();
 const chat = new Chat(store, brain, bus, {
   timezone: config.timezone,
@@ -45,15 +56,18 @@ if (!brain) server.log.warn("HERMES_API_KEY not set: scheduled jobs will fail an
 const missing = (d: string | null) => !d || !existsSync(d);
 if (missing(config.clientDir)) server.log.warn(`no client at ${config.clientDir ?? "(off)"}: pnpm --filter @afar/client build`);
 if (missing(config.petSetDir)) server.log.warn(`no pet set at ${config.petSetDir ?? "(off)"}: set PET_SET_DIR (the app draws a stand-in)`);
+server.log.info(`wechat digest copy: ${wechat ? "on" : "off (set WECHAT_SEND_CMD)"}`);
 if (!pusher) server.log.warn("NTFY_TOPIC not set: phone push is off (device toasts still work)");
 await scheduler.start();
 await notifier.start();
+await wechat?.start();
 chat.start();
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     await scheduler.stop();
     await notifier.stop();
+    await wechat?.stop();
     await chat.stop();
     await server?.close();
     db.close();
