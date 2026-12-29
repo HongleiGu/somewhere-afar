@@ -48,11 +48,13 @@ and gets these tools:
 
 | Tool | Does |
 |---|---|
-| `list_todos` | open todos (or all, with `include_done`) |
+| `list_todos` | open todos, plus done ones with `include_done`, or only those done since `done_since` (with `done_at`) |
 | `add_todo`, `update_todo` | title, `due_at` (ISO 8601 with offset), priority, notes |
 | `complete_todo`, `reopen_todo` | |
 | `delete_todo` | **only asks**: puts a *Delete / Keep it* card in the chat. Only your tap deletes |
 | `list_notices`, `dismiss_notice`, `snooze_notice` | the waiting notices |
+| `list_digests` | digests since a date, in full, optionally one `kind` (max 14) |
+| `list_ideas` | research directions and their status, optionally filtered by `status` |
 
 - Every change is a normal client event posted as Hermes's device, so it's validated, synced and
   shown live like any other. The pet reacts too; for example, a new todo that's due soon gets a nudge.

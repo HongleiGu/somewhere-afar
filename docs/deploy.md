@@ -66,24 +66,28 @@ To try changes before pushing, copy the changed files over and run with `--no-pu
 ## WeChat
 
 Hermes's official `weixin` plugin connects a WeChat bot through Tencent's iLink Bot API. You
-chat with it in a WeChat DM. Each digest is also copied there, word for word: the hub runs
-`hermes send --to weixin`, so no LLM is involved.
+chat with it in a WeChat DM, and it can fetch digests for you (`list_digests`). Alerts come
+from ntfy only: WeChat doesn't push digests.
 
 1. `ssh -t afar 'docker exec -it afar-hermes-1 hermes gateway setup'`. Pick **Weixin**, scan
    the QR code with WeChat, set DMs to **pairing** and groups to **disabled**, and make your
    DM the home channel. Then `docker restart afar-hermes-1`.
 2. Message the bot. It replies with a code. Approve it:
    `ssh afar 'docker exec afar-hermes-1 hermes pairing approve weixin <code>'`.
-3. Run `deploy.sh` again. It sees the home channel and sets `WECHAT_SEND_CMD`.
-
-- **It needs you to message it now and then.** iLink only lets the bot send while the chat's
-  session token is fresh, and that only refreshes when *you* message the bot. If a send fails,
-  the hub retries 4 times, 10 minutes apart. Then it leaves a quiet note in Cherry's bubble.
-  The digest is still in the app and on ntfy, so WeChat is only ever a copy.
+- **Why WeChat doesn't push.** An iLink bot can only answer. It may send for a short while
+  after you last messaged it: Tencent documents no length, and users report 2 to 24 minutes.
+  Hermes's plugin already retries without the token, and iLink refuses that too. Personal
+  official accounts lost their sending APIs in 2025, and WeCom apps need an ICP-registered
+  domain. So ntfy carries the alerts.
+- **The digest copy is still in the hub, off.** `apps/hub/src/wechat.ts` sends each digest
+  through any command that reads text on stdin. Set `WECHAT_SEND_CMD` (and
+  `WECHAT_DIGESTS`) in the server's `.env` to try it, for example
+  `docker exec -i afar-hermes-1 hermes send --to weixin -f -`. Expect it to fail unless you
+  messaged the bot minutes before. A failure leaves one quiet note in Cherry's bubble.
 - **WeChat chats stay in Hermes.** They don't appear in the app's threads. Todos you change
   there still sync, because the bot uses the hub's tools.
-- **The digest text goes through Tencent.** It's papers and ideas, nothing private. Don't
-  copy anything else this way without deciding that again.
+- **What you say there goes through Tencent,** and so does anything Cherry answers there,
+  your todos included.
 - **Groups stay disabled,** and DMs need pairing. Whoever can message the bot can use Cherry's
   tools and her terminal in the container. Open a group only by allowlist.
 

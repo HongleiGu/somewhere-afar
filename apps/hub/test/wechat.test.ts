@@ -34,7 +34,7 @@ function setup(at = "2026-12-26T07:31:00Z") {
     { hold: () => held, appUrl: "https://afar.example.ts.net/", now: clock, retryDelayMs: 10 * min, maxAttempts: 3 },
   );
   const t = {
-    store, w, sent,
+    store, w, sent, clock,
     fail: (n: number) => (failNext = n),
     hold: (v: boolean) => (held = v),
     advance: (ms: number) => (now = new Date(now.getTime() + ms)),
@@ -99,6 +99,48 @@ describe("WeChatForwarder", () => {
     expect(t.notes()).toEqual([{ title: "WeChat didn't take the digest" }]);
     const note = t.store.snapshot().outbox.find((x) => x.kind === "info")!;
     expect(note.priority).toBe("low"); // the pet's bubble only, no push
+  });
+
+  it("leaves no second note while the first still waits, also after a restart; one again once it's read", async () => {
+    const t = setup();
+    const failAll = async (w: WeChatForwarder) => {
+      for (let i = 0; i < 3; i++) {
+        await w.tick();
+        t.advance(10 * min);
+      }
+    };
+    t.fail(99);
+    t.digest();
+    await failAll(t.w);
+    // A restart: a new forwarder, with fresh retry counts, fails the same digest again.
+    const again = new WeChatForwarder(t.store, async () => { throw new Error("session not ready"); }, {
+      hold: () => false, now: t.clock, retryDelayMs: 10 * min, maxAttempts: 3,
+    });
+    await failAll(again);
+    expect(t.notes()).toHaveLength(1);
+
+    const note = t.store.snapshot().outbox.find((x) => x.kind === "info")!;
+    t.store.appendClient("laptop", [{ id: randomUUID(), type: "outbox.acked", payload: { outbox_id: note.outbox_id }, created_at: new Date().toISOString() }]);
+    t.digest();
+    await failAll(t.w);
+    expect(t.notes()).toHaveLength(2);
+  });
+
+  it("copies only the kinds it is given: the paper scout by default", async () => {
+    const t = setup();
+    const plan = randomUUID();
+    t.store.db
+      .prepare("INSERT INTO digests (digest_id, kind, date, title, body_md, job_run_id, created_at) VALUES (?, 'day_plan', '2026-12-26', 'Tomorrow', '# Tomorrow', 'run', ?)")
+      .run(plan, t.clock().toISOString());
+    t.store.emit("outbox.created", { outbox_id: randomUUID(), kind: "digest", title: "Evening plan ready", priority: "normal", ref: `digest:${plan}` });
+    t.digest();
+    await t.w.tick();
+    expect(t.sent.map((s) => s.split("\n")[0])).toEqual(["Paper scout — 2026-12-26"]);
+
+    const sent: string[] = [];
+    const all = new WeChatForwarder(t.store, async (s) => void sent.push(s), { hold: () => false, now: t.clock, kinds: ["paper_scout", "day_plan"] });
+    await all.tick();
+    expect(sent.map((s) => s.split("\n")[0])).toEqual(["Tomorrow"]);
   });
 
   it("recovers when a retry goes through", async () => {

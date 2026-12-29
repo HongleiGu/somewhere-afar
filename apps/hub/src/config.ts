@@ -40,6 +40,8 @@ export const config = {
   },
   /** A command that sends its stdin to WeChat (on the VPS: Hermes's weixin plugin). Empty = off. */
   wechatSendCmd: env.WECHAT_SEND_CMD ?? "",
+  /** Digest kinds copied to WeChat, comma-separated: paper_scout, day_plan, weekly_review. */
+  wechatDigests: (env.WECHAT_DIGESTS ?? "paper_scout").split(",").map((k) => k.trim()).filter(Boolean),
   /** The app's address, for links in messages sent elsewhere (WeChat). */
   appUrl: env.APP_URL ?? "",
   notify: {

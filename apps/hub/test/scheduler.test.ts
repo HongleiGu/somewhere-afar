@@ -67,6 +67,7 @@ describe("firing", () => {
     expect(t.store.snapshot().outbox[0]).toMatchObject({ kind: "digest", ref: `digest:${digest!.digest_id}` });
     // job_run_id is Hermes's idempotency key
     expect(t.brain.started[0]!.key).toBeTruthy();
+    expect(t.brain.started[0]!.input).toMatch(/^Run the paper-scout skill\.\n\nScheduled for Wednesday 2026-12-23 07:30; it is now Wednesday 2026-12-23 07:30 \(Europe\/London\)\./);
   });
 
   it("catches up after downtime within grace, and marks older slots missed", async () => {

@@ -73,8 +73,16 @@ A returning device: open the WebSocket with its last seen `seq` (or page `GET /v
 ## Scheduler
 
 Schedules live in `apps/hub/src/schedules.ts` (cron + time zone, so 07:30 stays 07:30
-across UK summer time). Only `paper_scout` is enabled; `evening_plan` and
-`weekly_review` wait for their skills.
+across UK summer time):
+
+| Schedule | When (Europe/London) | Skill |
+|---|---|---|
+| `paper_scout` | daily 07:30 | `brain/skills/paper-scout` |
+| `evening_plan` | daily 21:00 | `brain/skills/evening-plan`: up to 3 todos for tomorrow, read-only |
+| `weekly_review` | Sunday 18:00 | `brain/skills/weekly-review`: Hermes's bundled `weekly-review-planning`, pointed at Cherry's todos, notices, ideas and digests |
+
+- Each run's input ends with its scheduled time and the current time in the user's zone.
+  Hermes's clock is the server's, which may be in another zone (the VPS is on China time).
 
 - Every 30 s the hub looks at each schedule's most recent slot. A slot is stored once
   in `job_runs` (unique per schedule, slot and attempt), so restarts and overlapping
@@ -99,7 +107,7 @@ on, feasibility (`high|medium|low`) and novelty (`none_found|partly|done`, plus 
 skill's note). Lines that don't match are skipped, never guessed; the digest itself is
 always stored whole. Triage from any device with `idea.updated`:
 `new → starred | doing | done | dismissed`, plus free-form `notes`. The weekly review
-will read starred and doing ideas.
+reads them through `list_ideas`; the evening plan mentions ideas you're `doing`.
 
 ## Notifier
 
@@ -117,7 +125,8 @@ Settings are environment variables (repo-root `.env`):
 | `NOTIFY_URGENT_ESCALATE_MINUTES` | 10 | Urgent toast not acked → push too |
 | `NOTIFY_URGENT_REPEAT_MINUTES` | 30 | Urgent push not acked → once more |
 | `NOTIFY_CLICK_URL` | | Opened when a push is tapped (the PWA, later) |
-| `WECHAT_SEND_CMD` | (empty = off) | A command that sends its stdin to WeChat. Each digest goes there once, after quiet hours and focus (`apps/hub/src/wechat.ts`). On the VPS: `docker exec -i afar-hermes-1 hermes send --to weixin -f -` |
+| `WECHAT_SEND_CMD` | (empty = off) | A command that sends its stdin to WeChat. Each digest goes there once, after quiet hours and focus (`apps/hub/src/wechat.ts`). Off on the VPS: iLink bots can't push (docs/deploy.md, WeChat) |
+| `WECHAT_DIGESTS` | `paper_scout` | Which digests go to WeChat, comma-separated. `day_plan` and `weekly_review` contain your todos, which then pass through Tencent |
 
 - **Presence**: clients send a heartbeat (`POST /v1/presence` or the WS `active` frame) on
   the first input after idle and then at most every 5 min while the user is active.

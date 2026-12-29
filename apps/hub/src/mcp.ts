@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import type { ClientEventType, PayloadOf } from "@afar/protocol";
+import { IdeaStatus, type ClientEventType, type PayloadOf } from "@afar/protocol";
 import { authenticate, bearer, type Device } from "./devices.ts";
 import type { Store } from "./store.ts";
 
@@ -41,17 +41,60 @@ export function buildMcp(store: Store, agent: Device, opts: McpOptions): McpServ
     ...(t.due_at && { due_at: t.due_at }),
     ...(t.priority && t.priority !== "normal" && { priority: t.priority }),
     ...(t.notes && { notes: t.notes }),
-    ...(t.done && { done: true }),
+    ...(t.done && { done: true, done_at: t.updated_at }),
   });
 
   server.registerTool(
     "list_todos",
     {
-      description: `The user's todos (open ones unless include_done). Times are ISO 8601; their time zone is ${opts.timezone}.`,
-      inputSchema: { include_done: z.boolean().optional() },
+      description: `The user's todos: open ones, plus done ones if include_done, or only those done since done_since. Times are ISO 8601; their time zone is ${opts.timezone}.`,
+      inputSchema: { include_done: z.boolean().optional(), done_since: isoTime.optional() },
       annotations: { readOnlyHint: true },
     },
-    async ({ include_done }) => ok(store.snapshot().todos.filter((t) => include_done || !t.done).map(brief)),
+    async ({ include_done, done_since }) => {
+      const since = done_since ? Date.parse(done_since) : null;
+      const keep = (t: { done: boolean; updated_at: string }) =>
+        !t.done || (since !== null ? Date.parse(t.updated_at) >= since : !!include_done);
+      return ok(store.snapshot().todos.filter(keep).map(brief));
+    },
+  );
+
+  server.registerTool(
+    "list_digests",
+    {
+      description: `Digests Cherry delivered (paper scout, evening plans, weekly reviews), newest first, in full. since is a date, YYYY-MM-DD, in ${opts.timezone}.`,
+      inputSchema: { since: z.iso.date(), kind: z.enum(["paper_scout", "day_plan", "weekly_review"]).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ since, kind }) =>
+      ok(
+        store.db
+          .prepare(
+            `SELECT date, kind, title, body_md FROM digests WHERE date >= ? ${kind ? "AND kind = ?" : ""}
+             ORDER BY date DESC, created_at DESC LIMIT 14`,
+          )
+          .all(...[since, ...(kind ? [kind] : [])]),
+      ),
+  );
+
+  server.registerTool(
+    "list_ideas",
+    {
+      description: "Research directions from paper-scout digests, newest first, with the user's status for each (new, starred, doing, done, dismissed).",
+      inputSchema: { status: z.array(IdeaStatus).optional(), limit: z.number().int().min(1).max(100).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ status, limit }) =>
+      ok(
+        store.ideas({ status, limit: limit ?? 30 }).map((i) => ({
+          title: i.title,
+          status: i.status,
+          date: i.date,
+          feasibility: i.feasibility,
+          novelty: i.novelty,
+          ...(i.notes && { notes: i.notes }),
+        })),
+      ),
   );
 
   server.registerTool(

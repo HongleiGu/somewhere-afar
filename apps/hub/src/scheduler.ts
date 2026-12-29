@@ -200,7 +200,9 @@ export class Scheduler {
     let hermesId: string;
     try {
       // The job_run_id doubles as Hermes's idempotency key, so a retried POST can't start two runs.
-      hermesId = await this.brain.startRun(s.input, { idempotencyKey: run.job_run_id });
+      hermesId = await this.brain.startRun(withClock(s.input, new Date(run.slot_at), this.now(), s.timezone), {
+        idempotencyKey: run.job_run_id,
+      });
     } catch (e) {
       return this.fail(run, `could not start: ${String(e)}`);
     }
@@ -367,6 +369,19 @@ function isTerminal(status: string) {
 }
 
 /** YYYY-MM-DD of `d` in `timeZone`. */
+/** The run's own times, in the user's zone: Hermes's clock is the server's, which may be another zone. */
+export function withClock(input: string, slot: Date, now: Date, timeZone: string) {
+  const fmt = (d: Date) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone, weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).formatToParts(d).map((x) => [x.type, x.value]),
+    );
+    return `${p.weekday} ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  };
+  return `${input}\n\nScheduled for ${fmt(slot)}; it is now ${fmt(now)} (${timeZone}). Use these, not the server clock.`;
+}
+
 export function localDate(d: Date, timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }

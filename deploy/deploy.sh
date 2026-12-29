@@ -51,11 +51,6 @@ ensure NTFY_PUBLIC_URL "https://$SITE:8443"
 ensure APP_URL "https://$SITE"
 ensure NOTIFY_CLICK_URL "https://$SITE/"
 ensure MCP_URL "http://127.0.0.1:$(setting HUB_PORT)/mcp"
-# Digests also go to WeChat once Hermes's weixin plugin is logged in with a home channel
-# (`docker exec -it afar-hermes-1 hermes gateway setup`, then rerun this). No LLM: `hermes send`.
-if sudo grep -qsE '^WEIXIN_HOME_CHANNEL=.+' "$DATA/hermes/.env"; then
-  ensure WECHAT_SEND_CMD "docker exec -i afar-hermes-1 hermes send --to weixin -f -"
-fi
 umask 022
 mkdir -p "$DATA"/{hermes,ntfy,pet-set,backups}
 grep -oE '^[A-Z_]+' "$ENVF" | tr '\n' ' '; echo

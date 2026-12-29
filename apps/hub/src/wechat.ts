@@ -61,6 +61,8 @@ export type WeChatOptions = {
   maxAttempts?: number;
   /** Digests older than this aren't sent (a first start doesn't replay old ones). */
   maxAgeHours?: number;
+  /** Which digest kinds go to WeChat. Default: the paper scout only (the rest carry your todos). */
+  kinds?: string[];
   log?: (msg: string, extra?: object) => void;
 };
 
@@ -75,6 +77,7 @@ export class WeChatForwarder {
   private now: () => Date;
   private retryDelayMs: number;
   private maxAttempts: number;
+  private kinds: string[];
   private maxAgeMs: number;
   private log: (msg: string, extra?: object) => void;
 
@@ -87,6 +90,7 @@ export class WeChatForwarder {
     this.retryDelayMs = opts.retryDelayMs ?? 10 * 60_000;
     this.maxAttempts = opts.maxAttempts ?? 4;
     this.maxAgeMs = (opts.maxAgeHours ?? 24) * 3_600_000;
+    this.kinds = opts.kinds?.length ? opts.kinds : ["paper_scout"];
     this.log = opts.log ?? (() => {});
   }
 
@@ -147,21 +151,27 @@ export class WeChatForwarder {
         `SELECT o.outbox_id, d.digest_id, d.body_md FROM outbox o
          JOIN digests d ON o.ref = 'digest:' || d.digest_id
          WHERE o.kind = 'digest' AND o.wechat_at IS NULL AND o.created_at >= ?
+           AND d.kind IN (${this.kinds.map(() => "?").join(", ")})
          ORDER BY o.created_at`,
       )
-      .all(new Date(now - this.maxAgeMs).toISOString()) as Pending[];
+      .all(new Date(now - this.maxAgeMs).toISOString(), ...this.kinds) as Pending[];
   }
 
+  /** One note at a time: while one is still waiting, later failures (or retries after a restart) add none. */
   private giveUp(error: string) {
+    if (this.store.db.prepare("SELECT 1 FROM outbox WHERE ref = ? AND acked_at IS NULL").get(WECHAT_NOTE)) return;
     this.store.emit("outbox.created", {
       outbox_id: randomUUID(),
       kind: "info",
       title: "WeChat didn't take the digest",
       body: `Send Cherry any message in WeChat, then the next digest goes through. (${error.slice(0, 300)})`,
       priority: "low",
+      ref: WECHAT_NOTE,
     });
   }
 }
+
+const WECHAT_NOTE = "wechat:failed";
 
 /** Digest markdown → WeChat text: WeChat shows markdown literally, so keep the words and drop the marks. */
 export function toWeChat(md: string, link?: string): string {

@@ -31,6 +31,7 @@ const wechat = config.wechatSendCmd
         return s.quiet || s.focus;
       },
       ...(config.appUrl && { appUrl: config.appUrl }),
+      kinds: config.wechatDigests,
       log: (msg, extra) => server?.log.info(extra ?? {}, msg),
     })
   : null;
@@ -56,7 +57,7 @@ if (!brain) server.log.warn("HERMES_API_KEY not set: scheduled jobs will fail an
 const missing = (d: string | null) => !d || !existsSync(d);
 if (missing(config.clientDir)) server.log.warn(`no client at ${config.clientDir ?? "(off)"}: pnpm --filter @afar/client build`);
 if (missing(config.petSetDir)) server.log.warn(`no pet set at ${config.petSetDir ?? "(off)"}: set PET_SET_DIR (the app draws a stand-in)`);
-server.log.info(`wechat digest copy: ${wechat ? "on" : "off (set WECHAT_SEND_CMD)"}`);
+server.log.info(`wechat digest copy: ${wechat ? `on (${config.wechatDigests.join(", ")})` : "off (set WECHAT_SEND_CMD)"}`);
 if (!pusher) server.log.warn("NTFY_TOPIC not set: phone push is off (device toasts still work)");
 await scheduler.start();
 await notifier.start();

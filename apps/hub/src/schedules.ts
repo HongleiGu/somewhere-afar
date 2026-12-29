@@ -31,16 +31,15 @@ export const SCHEDULES: Schedule[] = [
     input: "Run the paper-scout skill for today and give me the digest.",
     makesDigest: true,
   },
-  // Defined so the shape is settled; enable once their skills exist (issue #4 follow-ups).
   {
     name: "evening_plan",
     kind: "day_plan",
     title: "Evening plan",
     cron: "0 21 * * *",
     timezone: TZ,
-    enabled: false,
+    enabled: true,
     graceMinutes: 2 * 60,
-    input: "Plan tomorrow from my open todos and calendar.",
+    input: "Run the evening-plan skill and give me tomorrow's plan.",
     makesDigest: true,
   },
   {
@@ -49,9 +48,9 @@ export const SCHEDULES: Schedule[] = [
     title: "Weekly review",
     cron: "0 18 * * 0",
     timezone: TZ,
-    enabled: false,
+    enabled: true,
     graceMinutes: 24 * 60,
-    input: "Review my week: done todos, digests and ideas; suggest next week's focus.",
+    input: "Run the weekly-review skill and give me this week's review.",
     makesDigest: true,
   },
 ];

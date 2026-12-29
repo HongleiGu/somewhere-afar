@@ -66,7 +66,8 @@ describe("MCP: who may use it", () => {
   it("lists Cherry's tools", async () => {
     const { tools } = await (await mcp()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "add_todo", "complete_todo", "delete_todo", "dismiss_notice", "list_notices", "list_todos", "reopen_todo", "snooze_notice", "update_todo",
+      "add_todo", "complete_todo", "delete_todo", "dismiss_notice", "list_digests", "list_ideas", "list_notices", "list_todos", "reopen_todo",
+      "snooze_notice", "update_todo",
     ]);
   });
 });
@@ -129,5 +130,48 @@ describe("MCP: notices", () => {
     await call(c, "dismiss_notice", { outbox_id: "o2" });
     expect(store.snapshot().outbox.map((o) => o.outbox_id)).toEqual(["o1"]);
     expect((await call(c, "dismiss_notice", { outbox_id: "o2" })).error).toBe(true);
+  });
+});
+
+describe("MCP: what the evening plan and weekly review read", () => {
+  it("lists todos done since a time, with when they were done", async () => {
+    const c = await mcp();
+    const add = async (title: string) =>
+      ((await call(c, "add_todo", { title })).data as { added: { todo_id: string } }).added.todo_id;
+    const old = await add("Old win");
+    const open = await add("Still open");
+    await call(c, "complete_todo", { todo_id: old });
+    store.db.prepare("UPDATE todos SET updated_at = '2026-01-01T00:00:00.000Z' WHERE todo_id = ?").run(old);
+    const fresh = await add("Fresh win");
+    await call(c, "complete_todo", { todo_id: fresh });
+
+    const { data } = await call(c, "list_todos", { done_since: "2026-06-01T00:00:00Z" });
+    expect(data).toMatchObject([{ todo_id: open }, { todo_id: fresh, done: true, done_at: expect.any(String) }]);
+    expect((data as unknown[]).length).toBe(2);
+    expect((await call(c, "list_todos", { include_done: true })).data).toHaveLength(3);
+  });
+
+  it("lists digests since a date, optionally of one kind, and ideas with their status", async () => {
+    const digest = store.db.prepare(
+      "INSERT INTO digests (digest_id, kind, date, title, body_md, job_run_id, created_at) VALUES (?, ?, ?, ?, ?, 'run', ?)",
+    );
+    digest.run("d1", "paper_scout", "2026-12-20", "Paper scout — 2026-12-20", "# old", "2026-12-20T08:00:00Z");
+    digest.run("d2", "paper_scout", "2026-12-26", "Paper scout — 2026-12-26", "# scout", "2026-12-26T08:00:00Z");
+    digest.run("d3", "day_plan", "2026-12-26", "Tomorrow", "# plan", "2026-12-26T21:00:00Z");
+    store.emit("idea.created", { idea_id: "i1", digest_id: "d2", title: "Self-play verifiers", builds_on: [], feasibility: "high", novelty: "partly" });
+    store.emit("idea.created", { idea_id: "i2", digest_id: "d2", title: "Other idea", builds_on: [], feasibility: "low", novelty: "unknown" });
+    store.appendClient("laptop", [{ id: randomUUID(), type: "idea.updated", payload: { idea_id: "i1", fields: { status: "starred" } }, created_at: new Date().toISOString() }]);
+
+    const c = await mcp();
+    expect((await call(c, "list_digests", { since: "2026-12-21" })).data).toEqual([
+      { date: "2026-12-26", kind: "day_plan", title: "Tomorrow", body_md: "# plan" },
+      { date: "2026-12-26", kind: "paper_scout", title: "Paper scout — 2026-12-26", body_md: "# scout" },
+    ]);
+    expect((await call(c, "list_digests", { since: "2026-12-01", kind: "paper_scout" })).data).toHaveLength(2);
+    expect((await call(c, "list_digests", { since: "next week" })).error).toBe(true);
+    expect((await call(c, "list_ideas", { status: ["starred"] })).data).toEqual([
+      { title: "Self-play verifiers", status: "starred", date: "2026-12-26", feasibility: "high", novelty: "partly" },
+    ]);
+    expect((await call(c, "list_ideas")).data).toHaveLength(2);
   });
 });
