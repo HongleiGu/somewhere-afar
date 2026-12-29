@@ -202,3 +202,7 @@ ul { list-style: none; padding: 0; margin: 0; }
 .msg.action { border-style: dashed; }
 .msg.action.open { border: 1px solid var(--warn); border-style: solid; }
 .msg.action p { margin-bottom: 0.4rem; }
+
+/* ---------------------------------------------------------------- desktop pet window */
+html.pet-window, html.pet-window body { background: transparent; overflow: hidden; }
+.pet-window .stage { margin: 0; border-radius: 0; background: none; }

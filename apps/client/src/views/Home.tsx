@@ -3,6 +3,7 @@ import { clock, sync, view } from "../store.ts";
 import { Stage } from "../pet/Stage.tsx";
 import { petView } from "../pet/live.ts";
 import { when } from "../time.ts";
+import { inDesktop } from "../desktop.ts";
 
 const ACTIVITY: Record<string, string> = {
   idle: "is pottering about",
@@ -26,7 +27,7 @@ export function Home() {
 
   return (
     <section class="home">
-      <Stage />
+      {inDesktop ? <p class="muted small">{name} is on your taskbar. The tray menu hides her.</p> : <Stage />}
       <p class="pet-line">
         {name} {v ? ACTIVITY[v.activity] : "is waking up"}
         {v && <span class={`mood ${v.mood.band}`}> · {v.mood.band}</span>}

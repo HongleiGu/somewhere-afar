@@ -6,6 +6,8 @@ import { Todos } from "./views/Todos.tsx";
 import { Digests } from "./views/Digests.tsx";
 import { Ideas } from "./views/Ideas.tsx";
 import { Settings, SignIn } from "./views/Settings.tsx";
+import { PetWindow } from "./pet/PetWindow.tsx";
+import { isPetWindow } from "./desktop.ts";
 
 const route = signal(location.hash);
 addEventListener("hashchange", () => (route.value = location.hash));
@@ -32,6 +34,7 @@ export function App() {
   const [, tab = "", arg] = route.value.replace(/^#\/?/, "#").split(/[#/]/);
   const s = view.value;
 
+  if (isPetWindow) return <PetWindow />;
   if (st === "signed_out") {
     return (
       <main class="app">

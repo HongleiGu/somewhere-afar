@@ -6,6 +6,7 @@ import { connectToken } from "./connect.ts";
 import { sync } from "./store.ts";
 import { noteInput, toast } from "./notify.ts";
 import { loadPetSet, onNudge, startPet } from "./pet/live.ts";
+import { inDesktop, isPetWindow } from "./desktop.ts";
 import "./styles.css";
 
 render(<App />, document.getElementById("app")!);
@@ -50,6 +51,20 @@ document.addEventListener("visibilitychange", () => {
 });
 
 const opened = sync.open();
+
+// Desktop: the windows share storage but each has its own Sync, so a sign-in or sign-out in
+// one restarts the pet window, which has no sign-in screen of its own.
+if (inDesktop) {
+  const auth = new BroadcastChannel("afar.auth");
+  let signedIn: boolean | null = null;
+  void opened.then(() => (signedIn = sync.signedIn));
+  sync.onChange(() => {
+    if (signedIn === null || sync.signedIn === signedIn) return;
+    signedIn = sync.signedIn;
+    auth.postMessage(signedIn);
+  });
+  if (isPetWindow) auth.onmessage = () => location.reload();
+}
 
 // A connect link from `pnpm hub device add` (#/connect/<token>): drop the token from the URL, then
 // sign in with it. Also when the app is already open (pasting the link into the same tab only

@@ -6,11 +6,13 @@ import type { Director, Frame, PetSet } from "@afar/pet";
 import { PET_SET_URL, current, petSet, petView, refreshPet } from "./live.ts";
 import { body, fall, feetFromGrab, walk, wanderTarget, type Body } from "./physics.ts";
 import { Bubble } from "./Bubble.tsx";
+import { isPetWindow, reportHits } from "../desktop.ts";
 
 const FLOOR_GAP = 14; // px between the feet and the bottom of the stage
 const DRAG_START_PX = 6;
 
-export function Stage({ height = 260 }: { height?: number }) {
+/** `floorGap`: px under her feet; `reach`: how far one stroll goes (the desktop strip is wide). */
+export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { height?: number; floorGap?: number; reach?: number }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -30,7 +32,7 @@ export function Stage({ height = 260 }: { height?: number }) {
     };
 
     let width = box.clientWidth;
-    let b: Body = body(width / 2, height - FLOOR_GAP);
+    let b: Body = body(width / 2, height - floorGap);
     let pointer: { x: number; y: number } | null = null;
     let down: { x: number; y: number; id: number } | null = null;
     let held = false;
@@ -117,7 +119,7 @@ export function Stage({ height = 260 }: { height?: number }) {
     /** The pointer, kept so a held pet stays on the stage: head below the top, feet above the floor. */
     const heldPin = (p: { x: number; y: number }, f: Frame, k: number) => ({
       x: Math.min(Math.max(p.x, 30), width - 30),
-      y: Math.min(Math.max(p.y, f.anchor[1] * k - 8), height - FLOOR_GAP - (f.ground[1] - f.anchor[1]) * k),
+      y: Math.min(Math.max(p.y, f.anchor[1] * k - 8), height - floorGap - (f.ground[1] - f.anchor[1]) * k),
     });
 
     const loop = (t: number) => {
@@ -125,7 +127,7 @@ export function Stage({ height = 260 }: { height?: number }) {
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const now = Date.now();
-      const floor = height - FLOOR_GAP;
+      const floor = height - floorGap;
       const d = current()?.director ?? null;
       const k = scaleOf(set());
       if (d !== lastDirector) {
@@ -151,7 +153,7 @@ export function Stage({ height = 260 }: { height?: number }) {
           b = r.body;
           if (r.arrived) d.walk(false, now);
         } else if (v?.activity === "idle" && d.clip === "idle" && now > nextWander && !document.hidden) {
-          b = { ...b, walkTo: wanderTarget(b.x, width, 50, Math.random()) };
+          b = { ...b, walkTo: wanderTarget(b.x, width, 50, Math.random(), reach) };
           d.walk(true, now);
           nextWander = now + 15_000 + Math.random() * 45_000;
         }
@@ -164,6 +166,7 @@ export function Stage({ height = 260 }: { height?: number }) {
       }
       else drawStandIn(floor);
       placeBubble();
+      if (isPetWindow) reportHits(hits());
     };
 
     const draw = (f: Frame, pin: { x: number; y: number }, k: number, floor: number, mode: string) => {
@@ -227,6 +230,17 @@ export function Stage({ height = 260 }: { height?: number }) {
       head = { x: cx, y: cy - r - 16 };
     };
 
+    // In the desktop pet window only Cherry and her bubble catch the mouse; the rest of the
+    // strip lets clicks through. While she's held, all of it does, so a quick drag can't drop her.
+    const hits = (): Array<[number, number, number, number]> => {
+      if (down || held) return [[0, 0, width, height]];
+      const out: Array<[number, number, number, number]> = [[rect.x - 8, rect.y - 8, rect.w + 16, rect.h + 16]];
+      const bubble = box.querySelector(".bubble")?.getBoundingClientRect();
+      const at = box.getBoundingClientRect();
+      if (bubble) out.push([bubble.left - at.left, bubble.top - at.top, bubble.width, bubble.height]);
+      return out;
+    };
+
     let head = { x: b.x, y: height / 2 };
     const placeBubble = () => {
       box.classList.toggle("carried", held);
@@ -243,7 +257,7 @@ export function Stage({ height = 260 }: { height?: number }) {
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
     };
-  }, [height]);
+  }, [height, floorGap, reach]);
 
   return (
     <div class="stage" ref={wrap} style={{ height: `${height}px` }}>

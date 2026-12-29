@@ -3,6 +3,7 @@
 // only the one you used in the last few minutes, and only when you aren't looking at it
 // (then the pet's bubble is enough).
 import { signal } from "@preact/signals";
+import { inDesktop, isPetWindow, sharedInput, shareInput } from "./desktop.ts";
 
 const PRESENT_MS = 7 * 60_000; // same as the hub's NOTIFY_PRESENCE_MINUTES default
 let lastInput = 0;
@@ -13,6 +14,7 @@ export const permission = signal<NotificationPermission | "unsupported">(
 
 export function noteInput() {
   lastInput = Date.now();
+  shareInput(lastInput);
 }
 
 export async function askPermission() {
@@ -22,8 +24,11 @@ export async function askPermission() {
 
 export async function toast(title: string, opts: { body?: string; tag: string; urgent?: boolean }) {
   if (permission.value !== "granted") return false;
-  const looking = !document.hidden && document.hasFocus();
-  const here = Date.now() - lastInput < PRESENT_MS;
+  // On the desktop the pet window speaks for the app, and while she's on the taskbar her
+  // bubble is on screen anyway: a toast only when she's hidden.
+  if (inDesktop && !isPetWindow) return false;
+  const looking = isPetWindow ? !document.hidden : !document.hidden && document.hasFocus();
+  const here = Date.now() - Math.max(lastInput, sharedInput()) < PRESENT_MS;
   if (looking || (!here && !opts.urgent)) return false;
   const options: NotificationOptions & { renotify?: boolean } = {
     tag: opts.tag,

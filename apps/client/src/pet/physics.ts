@@ -36,11 +36,11 @@ export function walk(b: Body, dtS: number, scale: number): { body: Body; arrived
   return { body: { ...b, x: b.x + Math.sign(dx) * step, dir: dx > 0 ? "e" : "w" }, arrived: false };
 }
 
-/** Pick somewhere to stroll to: a short walk, kept `margin` px inside the stage. */
-export function wanderTarget(x: number, width: number, margin: number, r: number): number {
+/** Pick somewhere to stroll to: a walk of up to `maxReach` px, kept `margin` px inside the stage. */
+export function wanderTarget(x: number, width: number, margin: number, r: number, maxReach = 160): number {
   const lo = margin;
   const hi = Math.max(margin, width - margin);
-  const reach = Math.min(160, (hi - lo) / 2);
+  const reach = Math.min(maxReach, (hi - lo) / 2);
   const t = x + (r * 2 - 1) * reach;
   const clamped = Math.min(hi, Math.max(lo, t));
   // Too short a stroll looks like a twitch: head for whichever side has more room instead.
