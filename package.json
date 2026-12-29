@@ -10,7 +10,8 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "hub": "pnpm --filter @afar/hub",
-    "client": "pnpm --filter @afar/client"
+    "client": "pnpm --filter @afar/client",
+    "desktop": "pnpm --filter @afar/desktop"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

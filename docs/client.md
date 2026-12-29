@@ -63,5 +63,5 @@ On the tailnet that's `tailscale serve`'s `https://<vps>.<tailnet>.ts.net`. A pl
 
 ## Not yet
 
-- The Tauri shell: tray icon, autostart, native toasts, and the transparent always-on-top pet window
-  that walks along the taskbar.
+- The rest of the desktop shell (docs/desktop.md): autostart, native toasts, and the transparent
+  always-on-top pet window that walks along the taskbar. The tray shell itself is in `apps/desktop`.
