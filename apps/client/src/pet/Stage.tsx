@@ -11,6 +11,21 @@ import { isPetWindow, reportHits } from "../desktop.ts";
 const FLOOR_GAP = 14; // px between the feet and the bottom of the stage
 const DRAG_START_PX = 6;
 
+// Sprite sheets, kept for the page's life so a re-mounted stage doesn't fetch them again.
+const sheets = new Map<string, HTMLImageElement>();
+function sheet(src: string) {
+  let img = sheets.get(src);
+  if (!img) {
+    img = new Image();
+    img.src = PET_SET_URL + src;
+    sheets.set(src, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+function preload(set: PetSet) {
+  for (const clip of Object.values(set.clips)) for (const d of Object.values(clip.dirs)) if (d) sheet(d.sheet);
+}
+
 /** `floorGap`: px under her feet; `reach`: how far one stroll goes (the desktop strip is wide). */
 export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { height?: number; floorGap?: number; reach?: number }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -20,16 +35,7 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
     const el = canvas.current!;
     const box = wrap.current!;
     const ctx = el.getContext("2d")!;
-    const sheets = new Map<string, HTMLImageElement>();
-    const sheet = (src: string) => {
-      let img = sheets.get(src);
-      if (!img) {
-        img = new Image();
-        img.src = PET_SET_URL + src;
-        sheets.set(src, img);
-      }
-      return img.complete && img.naturalWidth ? img : null;
-    };
+    let preloaded: PetSet | null = null;
 
     let width = box.clientWidth;
     let b: Body = body(width / 2, height - floorGap);
@@ -130,6 +136,8 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
       const floor = height - floorGap;
       const d = current()?.director ?? null;
       const k = scaleOf(set());
+      // On the desktop she walks far and wide: fetch every sheet up front rather than mid-stride.
+      if (isPetWindow && set() && set() !== preloaded) preload((preloaded = set()!));
       if (d !== lastDirector) {
         // A restarted pet starts on the floor.
         lastDirector = d;
@@ -183,7 +191,14 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
       const x = pin.x - f.anchor[0] * k;
       const y = pin.y - f.anchor[1] * k;
       rect = { x, y, w: f.src.w * k, h: f.src.h * k };
-      if (img) ctx.drawImage(img, f.src.x, f.src.y, f.src.w, f.src.h, x, y, rect.w, rect.h);
+      // A sheet still loading: hold the last frame drawn, pinned the same way, rather than blink out.
+      if (img) shown = { img, f };
+      if (shown) {
+        const g = shown.f;
+        const gx = pin.x - g.anchor[0] * k;
+        const gy = pin.y - g.anchor[1] * k;
+        ctx.drawImage(shown.img, g.src.x, g.src.y, g.src.w, g.src.h, gx, gy, g.src.w * k, g.src.h * k);
+      }
       head = { x: feetX, y: Math.min(y + 10 * k, pin.y - 120 * k) };
     };
 
@@ -241,6 +256,7 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
       return out;
     };
 
+    let shown: { img: HTMLImageElement; f: Frame } | null = null;
     let head = { x: b.x, y: height / 2 };
     const placeBubble = () => {
       box.classList.toggle("carried", held);
