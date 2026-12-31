@@ -145,6 +145,18 @@ Settings are environment variables (repo-root `.env`):
   ntfy is free, and batching keeps a chatty job from buzzing the phone repeatedly.
 - A push is recorded after ntfy accepts it; a failed push retries a minute later.
 
+### Todo reminders on the phone (`reminders.ts`)
+
+The pet reminds you on a desktop; the hub, always on, pushes the same reminders to the phone,
+whether or not you're at a device: "due in 5 minutes" 5 minutes before a todo's deadline and
+"due now" at it, on a timer for the next deadline.
+
+- Once per todo and deadline (`todo_reminders`); moving the deadline re-arms both. Nothing
+  for done todos, or for a deadline already past when the todo was made.
+- Quiet hours and focus hold them. What came due meanwhile is pushed when they end (only
+  "due now" if both came due); one more than 12 hours stale is dropped.
+- Several at once are one push. On whenever `NTFY_TOPIC` is set.
+
 ## Next
 
 - Self-hosted ntfy on the VPS, reachable only over the tailnet.

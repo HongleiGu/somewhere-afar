@@ -170,6 +170,22 @@ const MIGRATIONS: string[] = [
   -- A digest's WeChat copy was sent (outbox.delivered channel "wechat"); see wechat.ts.
   ALTER TABLE outbox ADD COLUMN wechat_at TEXT;
   `,
+  `
+  -- Todo reminders pushed to the phone (reminders.ts): one row per todo, kind (soon | due) and
+  -- deadline, so moving a deadline re-arms them.
+  CREATE TABLE todo_reminders (
+    todo_id TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    due_at  TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (todo_id, kind, due_at)
+  );
+  -- What came due before there were phone reminders is not news: count it as sent.
+  INSERT INTO todo_reminders (todo_id, kind, due_at, sent_at)
+    SELECT todo_id, k.kind, due_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    FROM todos, (SELECT 'soon' AS kind, '+5 minutes' AS ahead UNION ALL SELECT 'due', '+0 minutes') k
+    WHERE due_at IS NOT NULL AND done = 0 AND deleted = 0 AND julianday(due_at) <= julianday('now', k.ahead);
+  `,
 ];
 
 export type Db = DatabaseSync;

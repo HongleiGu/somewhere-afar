@@ -6,6 +6,7 @@ import { config } from "./config.ts";
 import { openDb } from "./db.ts";
 import { HermesClient } from "./hermes.ts";
 import { Notifier, NtfyPusher } from "./notifier.ts";
+import { Reminders } from "./reminders.ts";
 import { Scheduler } from "./scheduler.ts";
 import { SCHEDULES } from "./schedules.ts";
 import { buildServer } from "./server.ts";
@@ -32,6 +33,17 @@ const wechat = config.wechatSendCmd
       },
       ...(config.appUrl && { appUrl: config.appUrl }),
       kinds: config.wechatDigests,
+      log: (msg, extra) => server?.log.info(extra ?? {}, msg),
+    })
+  : null;
+// Todo reminders on the phone too: 5 min before a deadline and at it (the pet does the desktop).
+const reminders = pusher
+  ? new Reminders(store, pusher, {
+      hold: () => {
+        const s = notifier.status();
+        return s.quiet || s.focus;
+      },
+      ...(config.notify.clickUrl && { clickUrl: config.notify.clickUrl }),
       log: (msg, extra) => server?.log.info(extra ?? {}, msg),
     })
   : null;
@@ -62,6 +74,7 @@ if (!pusher) server.log.warn("NTFY_TOPIC not set: phone push is off (device toas
 await scheduler.start();
 await notifier.start();
 await wechat?.start();
+await reminders?.start();
 chat.start();
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
@@ -69,6 +82,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
     await scheduler.stop();
     await notifier.stop();
     await wechat?.stop();
+    await reminders?.stop();
     await chat.stop();
     await server?.close();
     db.close();
