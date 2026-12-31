@@ -1,13 +1,13 @@
 [package]
-name = "cherry"
+name = "somewhere-afar"
 version = "0.1.0"
-description = "Cherry on the desktop: the somewhere-afar app in a tray-resident window"
+description = "somewhere-afar on the desktop: the app in a tray-resident window, and the pet on the taskbar"
 edition = "2021"
 rust-version = "1.92"
 publish = false
 
 [lib]
-name = "cherry_lib"
+name = "afar_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

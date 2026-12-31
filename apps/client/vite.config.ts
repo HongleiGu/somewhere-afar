@@ -17,9 +17,9 @@ export default defineConfig({
       injectRegister: false,
       injectManifest: { globPatterns: ["**/*.{js,css,html,svg,webmanifest}"] },
       manifest: {
-        name: "Cherry",
-        short_name: "Cherry",
-        description: "Your pet assistant",
+        name: "somewhere-afar",
+        short_name: "somewhere-afar",
+        description: "Your assistant, with a pet",
         start_url: "/",
         display: "standalone",
         background_color: "#fff7f8",

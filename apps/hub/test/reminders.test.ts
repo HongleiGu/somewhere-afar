@@ -128,7 +128,7 @@ describe("phone reminders", () => {
     t.at(11 * min);
     await t.r.tick();
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]!.title).toBe("Cherry: 2 reminders");
+    expect(t.sent[0]!.title).toBe("somewhere-afar: 2 reminders");
   });
 
   it("the migration counts what came due before it as sent", () => {

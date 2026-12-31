@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cherry",
+  "productName": "somewhere-afar",
   "version": "0.1.0",
-  "identifier": "dev.somewhere-afar.cherry",
+  "identifier": "dev.somewhere-afar.app",
   "build": {
     "frontendDist": "../fallback"
   },

@@ -5,6 +5,9 @@ type Row = Record<string, unknown>;
 
 // ---------------------------------------------------------------- push channel
 
+/** What pushes are titled: the app, not the pet (her name is a setting). */
+export const APP_NAME = "somewhere-afar";
+
 export type PushMessage = { title: string; message: string; urgent: boolean; click?: string };
 
 /** Something that can buzz the phone. ntfy today; the interface keeps Web Push etc. possible. */
@@ -161,7 +164,7 @@ export class Notifier {
   /** Send a test push straight away (setup check: is the phone subscribed?). */
   async test() {
     if (!this.pusher) throw new Error("push is off: set NTFY_TOPIC");
-    await this.pusher.send({ title: "Cherry", message: "Test push from your hub.", urgent: false, click: this.cfg.clickUrl });
+    await this.pusher.send({ title: APP_NAME, message: "Test push from your hub.", urgent: false, click: this.cfg.clickUrl });
   }
 
   // ------------------------------------------------------------ decisions
@@ -271,10 +274,10 @@ export class Notifier {
 /** Titles only: ntfy.sh can read what we send, so bodies stay on the hub. */
 function compose(items: Item[], click?: string): PushMessage {
   const urgent = items.some((it) => it.urgent);
-  if (items.length === 1) return { title: "Cherry", message: items[0]!.title, urgent, click };
+  if (items.length === 1) return { title: APP_NAME, message: items[0]!.title, urgent, click };
   const shown = items.slice(0, 5).map((it) => `• ${it.title}`);
   if (items.length > 5) shown.push(`…and ${items.length - 5} more`);
-  return { title: `Cherry: ${items.length} new things`, message: shown.join("\n"), urgent, click };
+  return { title: `${APP_NAME}: ${items.length} new things`, message: shown.join("\n"), urgent, click };
 }
 
 export { inQuietHours };

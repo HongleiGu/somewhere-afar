@@ -83,7 +83,7 @@ describe("presence", () => {
     t.advance(61_000);
     await t.n.tick();
     expect(t.pusher.sent).toEqual([
-      { title: "Cherry: 2 new things", message: "• Paper scout ready\n• Reminder: call the dentist", urgent: false },
+      { title: "somewhere-afar: 2 new things", message: "• Paper scout ready\n• Reminder: call the dentist", urgent: false },
     ]);
     expect(t.delivered()).toEqual([
       { outbox_id: a, channel: "push" },
@@ -151,7 +151,7 @@ describe("quiet hours and focus", () => {
     const t = setup("2026-12-24T02:00:00Z");
     t.item("Server disk full", "urgent");
     await t.n.tick();
-    expect(t.pusher.sent).toEqual([{ title: "Cherry", message: "Server disk full", urgent: true }]);
+    expect(t.pusher.sent).toEqual([{ title: "somewhere-afar", message: "Server disk full", urgent: true }]);
   });
 
   it("still toasts on a laptop you're using during quiet hours", async () => {

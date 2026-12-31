@@ -1,4 +1,4 @@
-// Cherry's desktop shell (docs/desktop.md). Both windows load the app from the hub, the same
+// The desktop shell of somewhere-afar (docs/desktop.md). Both windows load the app from the hub, the same
 // PWA every device uses, so a server deploy updates this too. The shell adds what a browser
 // tab can't: it lives in the tray, closing only hides it, a second launch focuses it, and
 // Cherry stands on the taskbar in a transparent window of her own.
@@ -57,7 +57,7 @@ fn pet_hits(rects: Vec<[f64; 4]>, hits: State<PetHits>) {
 }
 
 /// A reminder from the page. On Windows: the "reminder" kind of notification, with a sound,
-/// staying on screen until dismissed (it needs a button for that); a click opens Cherry.
+/// staying on screen until dismissed (it needs a button for that); a click opens the app.
 /// The installed app only: a dev build has no Start-menu entry, so it borrows PowerShell's.
 #[tauri::command]
 fn pet_toast(app: AppHandle, title: String, body: Option<String>) -> Result<(), String> {
@@ -71,7 +71,7 @@ fn pet_toast(app: AppHandle, title: String, body: Option<String>) -> Result<(), 
             .text1(body.as_deref().unwrap_or(""))
             .scenario(Scenario::Reminder)
             .sound(Some(Sound::Reminder))
-            .add_button("Open Cherry", "open")
+            .add_button("Open somewhere-afar", "open")
             .on_activated(move |_| {
                 show_main(&open);
                 Ok(())
@@ -160,7 +160,7 @@ fn build_pet(app: &AppHandle, url: &Url) -> tauri::Result<()> {
     let mut pet_url = url.clone();
     pet_url.set_fragment(Some("/pet"));
     let w = WebviewWindowBuilder::new(app, PET, WebviewUrl::External(pet_url))
-        .title("Cherry")
+        .title("somewhere-afar pet")
         .transparent(true)
         .background_color(Color(0, 0, 0, 0))
         .decorations(false)
@@ -252,7 +252,7 @@ pub fn run() {
             first_run_autostart(app.handle());
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(url.clone()))
-                .title("Cherry")
+                .title("somewhere-afar")
                 .inner_size(1100.0, 760.0)
                 .min_inner_size(420.0, 520.0)
                 .visible(!hidden)
@@ -262,8 +262,8 @@ pub fn run() {
             watch_cursor(handle.clone());
             ping_pet(handle.clone());
 
-            let open = MenuItem::with_id(app, "open", "Open Cherry", true, None::<&str>)?;
-            let pet = CheckMenuItem::with_id(app, "pet", "Cherry on the taskbar", true, true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Open somewhere-afar", true, None::<&str>)?;
+            let pet = CheckMenuItem::with_id(app, "pet", "Pet on the taskbar", true, true, None::<&str>)?;
             let login_on = app.autolaunch().is_enabled().unwrap_or(false);
             let login = CheckMenuItem::with_id(app, "login", "Start at login", !cfg!(debug_assertions), login_on, None::<&str>)?;
             let test = MenuItem::with_id(app, "test", "Test notification", true, None::<&str>)?;
@@ -273,7 +273,7 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&open, &pet, &login, &sep()?, &test, &reload, &sep()?, &quit])?;
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().ok_or("no app icon")?)
-                .tooltip("Cherry")
+                .tooltip("somewhere-afar")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, e| match e.id().as_ref() {
@@ -321,5 +321,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running Cherry");
+        .expect("error while running somewhere-afar");
 }

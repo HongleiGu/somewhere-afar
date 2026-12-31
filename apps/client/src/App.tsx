@@ -13,7 +13,7 @@ const route = signal(location.hash);
 addEventListener("hashchange", () => (route.value = location.hash));
 
 const TABS = [
-  { path: "", label: "Cherry", icon: "🍒" },
+  { path: "", label: "Home", icon: "🏠" },
   { path: "chat", label: "Chat", icon: "💬" },
   { path: "todos", label: "Todos", icon: "☑" },
   { path: "digests", label: "Digest", icon: "📰" },
@@ -50,7 +50,7 @@ export function App() {
   return (
     <div class="app">
       <header>
-        <h1>{s.profile.name ?? "Cherry"}</h1>
+        <h1>somewhere-afar</h1>
         <span class={`dot ${st}`} title={STATUS[st]} />
         <span class="status">
           {st !== "live" && STATUS[st]}

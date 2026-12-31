@@ -5,7 +5,7 @@
 // Each reminder is sent once per deadline (todo_reminders): moving the deadline re-arms it.
 // Quiet hours and focus hold them; when that ends, what came due meanwhile is sent then, and
 // only the "due" one if both came due. A reminder more than 12 hours stale is dropped.
-import type { Pusher, PushMessage } from "./notifier.ts";
+import { APP_NAME, type Pusher, type PushMessage } from "./notifier.ts";
 import type { Store } from "./store.ts";
 
 type Kind = "soon" | "due";
@@ -133,8 +133,8 @@ export class Reminders {
 
 function compose(edges: Edge[], soonMinutes: number, click?: string): PushMessage {
   const line = (e: Edge) => (e.kind === "due" ? `"${e.title}" is due now.` : `"${e.title}" is due in ${soonMinutes} minutes.`);
-  if (edges.length === 1) return { title: "Cherry", message: line(edges[0]!), urgent: false, ...(click && { click }) };
+  if (edges.length === 1) return { title: APP_NAME, message: line(edges[0]!), urgent: false, ...(click && { click }) };
   const shown = edges.slice(0, 5).map((e) => `• ${line(e)}`);
   if (edges.length > 5) shown.push(`…and ${edges.length - 5} more`);
-  return { title: `Cherry: ${edges.length} reminders`, message: shown.join("\n"), urgent: false, ...(click && { click }) };
+  return { title: `${APP_NAME}: ${edges.length} reminders`, message: shown.join("\n"), urgent: false, ...(click && { click }) };
 }

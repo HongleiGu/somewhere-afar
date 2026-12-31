@@ -1,6 +1,6 @@
 // Send one test push with the .env settings, retrying a dropped connection:  pnpm hub push-test [message]
 import { config } from "./config.ts";
-import { NtfyPusher } from "./notifier.ts";
+import { APP_NAME, NtfyPusher } from "./notifier.ts";
 
 const { url, topic, token } = config.ntfy;
 if (!topic) {
@@ -12,7 +12,7 @@ const pusher = new NtfyPusher(url, topic, token);
 
 for (let attempt = 1; attempt <= 3; attempt++) {
   try {
-    await pusher.send({ title: "Cherry", message, urgent: false, ...(config.notify.clickUrl && { click: config.notify.clickUrl }) });
+    await pusher.send({ title: APP_NAME, message, urgent: false, ...(config.notify.clickUrl && { click: config.notify.clickUrl }) });
     console.log(`sent to ${url} (topic ${topic.slice(0, 7)}…): ${message}`);
     process.exit(0);
   } catch (e) {

@@ -37,7 +37,7 @@ async function nativeToast(title: string, body?: string) {
 }
 
 // The tray's "Test notification": the same path as a reminder, without the rules.
-if (isPetWindow) (window as { afarTestToast?: () => void }).afarTestToast = () => void nativeToast("Cherry", "Test notification from the app.");
+if (isPetWindow) (window as { afarTestToast?: () => void }).afarTestToast = () => void nativeToast("somewhere-afar", "Test notification from the app.");
 
 export async function askPermission() {
   if (typeof Notification === "undefined") return;
