@@ -5,8 +5,9 @@ import { App } from "./App.tsx";
 import { connectToken } from "./connect.ts";
 import { sync } from "./store.ts";
 import { noteInput, toast } from "./notify.ts";
-import { loadPetSet, onNudge, startPet } from "./pet/live.ts";
-import { inDesktop, isPetWindow } from "./desktop.ts";
+import { effect } from "@preact/signals";
+import { loadPetSet, onNudge, petView, startPet } from "./pet/live.ts";
+import { inDesktop, isPetWindow, log } from "./desktop.ts";
 import "./styles.css";
 
 render(<App />, document.getElementById("app")!);
@@ -30,14 +31,31 @@ sync.onChange(async () => {
 
 // Toasts: the hub says "show it on a device" (the user is here), this window shows it if
 // it's the one being used and isn't in front already. The pet's own todo nudges likewise.
+const toasted = new Set<string>();
 sync.onEvent((e, { live }) => {
   if (!live || e.type !== "outbox.delivered") return;
   const p = e.payload as PayloadOf<"outbox.delivered">;
   const item = sync.view.outbox[p.outbox_id];
-  if (p.channel !== "device" || !item) return;
+  if (isPetWindow) log(`hub notice (${p.channel}): ${item?.title ?? p.outbox_id}`);
+  // The desktop also shows what went to the phone (you were "away" from Cherry, not the PC).
+  if (!item || (p.channel !== "device" && !isPetWindow) || toasted.has(p.outbox_id)) return;
+  toasted.add(p.outbox_id);
   void toast(item.title, { tag: item.outbox_id, urgent: item.priority === "urgent", ...(item.body && { body: item.body }) });
 });
-onNudge((text, urgent) => void toast(sync.view.profile.name ?? "Cherry", { body: text, tag: "pet", urgent }));
+if (isPetWindow) {
+  log("started");
+  // What can hold a nudge back: quiet hours, focus, snooze, a bubble already up, the daily cap.
+  let last = "";
+  effect(() => {
+    const v = petView.value;
+    const key = v && `attention ${v.attention}, bubble ${v.bubble ? `"${v.bubble.text}"` : "none"}, nudges today ${v.nudgesToday}`;
+    if (key && key !== last) log((last = key));
+  });
+}
+onNudge((text, urgent) => {
+  if (isPetWindow) log(`pet nudge: ${text}`);
+  void toast(sync.view.profile.name ?? "Cherry", { body: text, tag: "pet", urgent });
+});
 
 // Presence: input here tells the hub's notifier you're at this device (throttled to 5 min).
 const active = () => {

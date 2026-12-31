@@ -48,20 +48,21 @@ On the tailnet that's `tailscale serve`'s `https://<vps>.<tailnet>.ts.net`. A pl
 - **Presence:** any input sends the WS `active` frame (or `POST /v1/presence`), at most every 5 minutes.
 - **Toasts:** when the hub marks a notice `outbox.delivered {channel:"device"}`, the window you used in the
   last 7 minutes shows an OS notification, unless you're already looking at it. Cherry's own todo nudges
-  do the same. Events replayed during catch-up never toast.
+  do the same. Events replayed during catch-up never toast. In the desktop app, the pet window shows
+  every one, used lately or not (docs/desktop.md).
 
 ## The pet (`src/pet/`)
 
-- `live.ts` runs the pet engine in the page. Its state comes from the synced todos and notices; the
+- `live.ts` runs the pet engine in the page. Todo reminders come 5 minutes before the deadline and
+  right at it, on time (a timer for each deadline), with no gap between them and no daily cap. Its state comes from the synced todos and notices; the
   quiet hours come from `GET /v1/notifier`. Her mood starts fresh on each launch.
 - `Stage.tsx` draws the CharacterForge pet set from the hub's `/pet-set/` with the director
   (docs/pet.md). Clicking her pokes her; dragging picks her up by the scruff; letting go drops her.
   When idle she strolls along the floor. If the hub has no pet set, a plain cherry stands in.
 - `Bubble.tsx` shows what she's saying, with buttons that fit: **Done** completes the todo or acks the
-  notice, and **Later** snoozes her (and the notice) for 30 minutes.
+  notice, and **Later** puts the bubble away. It snoozes nothing: the next reminder still comes.
 - The service worker caches the sprite sheets after their first use.
 
 ## Not yet
 
-- The rest of the desktop shell (docs/desktop.md): autostart, native toasts, and the transparent
-  always-on-top pet window that walks along the taskbar. The tray shell itself is in `apps/desktop`.
+- See docs/desktop.md for what's next on the desktop.

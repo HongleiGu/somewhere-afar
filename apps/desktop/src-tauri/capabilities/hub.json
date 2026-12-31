@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/remote-schema.json",
   "identifier": "hub",
-  "description": "The hub's app, loaded over the tailnet, may tell the shell where Cherry is. Nothing else.",
+  "description": "The hub's app, loaded over the tailnet, may tell the shell where Cherry is, write to its log and show her reminders. Nothing else.",
   "windows": ["main", "pet"],
   "remote": {
     "urls": ["https://*.ts.net"]
   },
-  "permissions": ["allow-pet-hits"]
+  "permissions": ["allow-pet-hits", "allow-pet-log", "allow-pet-toast"]
 }

@@ -1,21 +1,43 @@
 // OS notifications ("toasts"). The hub decides *whether* a notice is a toast or a phone push
 // (outbox.delivered channel "device" vs "push"); this decides *which window* shows it:
-// only the one you used in the last few minutes, and only when you aren't looking at it
-// (then the pet's bubble is enough).
+// in a browser, only the one you used in the last few minutes, and only when you aren't looking
+// at it (then the pet's bubble is enough); in the desktop app, always (see toast()).
 import { signal } from "@preact/signals";
-import { inDesktop, isPetWindow, sharedInput, shareInput } from "./desktop.ts";
+import { inDesktop, isPetWindow, log, petShown, sharedInput, shareInput } from "./desktop.ts";
 
 const PRESENT_MS = 7 * 60_000; // same as the hub's NOTIFY_PRESENCE_MINUTES default
 let lastInput = 0;
 
+// The desktop shell's notifications need no browser permission (Windows asks, in its own settings).
 export const permission = signal<NotificationPermission | "unsupported">(
-  typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  inDesktop ? "granted" : typeof Notification === "undefined" ? "unsupported" : Notification.permission,
 );
 
 export function noteInput() {
   lastInput = Date.now();
   shareInput(lastInput);
 }
+
+/** On the desktop: a Windows notification through the shell (the webview's own aren't shown).
+ * The shell's own `pet_toast` is a reminder that stays on screen with a sound; the notification
+ * plugin's (a shell from before it) is silent and gone in 5 seconds, easy to miss. */
+async function nativeToast(title: string, body?: string) {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const how = await invoke("pet_toast", { title, body: body ?? null }).then(
+      () => "reminder",
+      () => invoke("plugin:notification|notify", { options: { title, ...(body && { body }) } }).then(() => "plain (old shell)"),
+    );
+    log(`toast shown, ${how}: ${title}`);
+    return true;
+  } catch (e) {
+    log(`toast failed: ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+}
+
+// The tray's "Test notification": the same path as a reminder, without the rules.
+if (isPetWindow) (window as { afarTestToast?: () => void }).afarTestToast = () => void nativeToast("Cherry", "Test notification from the app.");
 
 export async function askPermission() {
   if (typeof Notification === "undefined") return;
@@ -24,10 +46,14 @@ export async function askPermission() {
 
 export async function toast(title: string, opts: { body?: string; tag: string; urgent?: boolean }) {
   if (permission.value !== "granted") return false;
-  // On the desktop the pet window speaks for the app, and while she's on the taskbar her
-  // bubble is on screen anyway: a toast only when she's hidden.
+  // On the desktop the pet window speaks for the app, and it shows every toast: on the taskbar
+  // or not, used lately or not (the bubble alone is easy to miss).
   if (inDesktop && !isPetWindow) return false;
-  const looking = isPetWindow ? !document.hidden : !document.hidden && document.hasFocus();
+  if (isPetWindow) {
+    log(`toast: "${title}" (on the taskbar: ${petShown})`);
+    return nativeToast(title, opts.body);
+  }
+  const looking = !document.hidden && document.hasFocus();
   const here = Date.now() - Math.max(lastInput, sharedInput()) < PRESENT_MS;
   if (looking || (!here && !opts.urgent)) return false;
   const options: NotificationOptions & { renotify?: boolean } = {

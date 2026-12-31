@@ -22,18 +22,46 @@ pnpm desktop icons    # regenerate src-tauri/icons from apps/client/public/icon.
 
 ## What the shell does
 
-- **Tray.** Left-click opens the window; the menu has *Open Cherry* and *Quit*. Closing
-  the window only hides it, so the app (and soon the pet) keeps running.
+- **Tray.** Left-click opens the window. The menu: *Open Cherry*, *Cherry on the taskbar*,
+  *Start at login*, *Test notification*, *Reload* (fetch the app again after a deploy) and
+  *Quit*. The tray icon may sit behind the **^** by the clock. Closing the window only
+  hides it, so the app and the pet keep running.
+- **Cherry on the taskbar.** A second window (`#/pet`): transparent, always on top, a strip
+  along the bottom of the main screen. She walks on the taskbar; clicks go through except
+  where she and her bubble are (the page reports those rects, `pet_hits`). This window runs
+  the pet engine, so reminders work with the main window closed, and it's the one that
+  notifies. Hiding her from the tray hides the window; the shell tells the page
+  (`afar-pet-shown`).
+- **Notifications.** Every reminder and hub notice becomes a Windows notification, whether
+  she's on the taskbar or not; her bubble shows too. They're sent by the shell's own
+  `pet_toast` as Windows *reminders*: a sound, on screen until dismissed, an *Open Cherry*
+  button. (`tauri-plugin-notification` sends silent ones gone in 5 seconds; it's kept for
+  its permissions and as the fallback for an older shell.) Windows shows them only for the
+  installed app, and not while Do Not Disturb is on. Quiet hours still hold reminders.
+- **On time while hidden.** A hidden window's page timers can run a minute late, so the
+  shell pings the pet page every 5 seconds (`afar-tick`) and a passed deadline is ticked then.
+- **Start at login.** On for the installed app the first time it runs, then the tray
+  toggle decides (`tauri-plugin-autostart`). It starts with only Cherry showing
+  (`--hidden`). Dev builds never register themselves.
 - **One instance.** Starting it again focuses the running one
   (`tauri-plugin-single-instance`).
 - **Window size and position** are remembered (`tauri-plugin-window-state`).
 - **Links out** (arXiv, ...) open in the default browser; only the hub's own pages stay in
   the window.
 
-## Next
+- **What the page may call.** Only the hub's origin (`https://*.ts.net`), and only
+  `pet_hits`, `pet_log`, `pet_toast` and the notification plugin's permission and notify
+  commands (`capabilities/`).
 
-1. The pet window: small, transparent, always on top, standing on the taskbar and moving
-   with her as she walks. It runs the pet engine, so reminders work with the main window
-   closed.
-2. Native toasts (`tauri-plugin-notification`, through a capability limited to the hub's
-   origin) and start at login (`tauri-plugin-autostart`).
+## When a notification doesn't show
+
+The pet window logs every reminder and what it did with it to
+`%LOCALAPPDATA%\dev.somewhere-afar.cherry\logs\cherry.log` (milliseconds, then the line).
+*Test notification* in the tray skips the rules. If the log says `toast shown` and nothing
+appeared, look in Notification Center (Win + N), at Do Not Disturb, and at Settings →
+System → Notifications → Cherry.
+
+## Installing
+
+The NSIS installer installs for the current user (no admin rights), to any folder.
+Reinstalling over it keeps the sign-in.

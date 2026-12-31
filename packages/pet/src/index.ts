@@ -76,6 +76,18 @@ export function createPet(opts: PetOptions) {
     send({ type: "tick", at });
   }
 
+  /** When the next todo comes due soon or due, after `at` (ms), or null: so a caller can tick
+   * right then instead of on its next round. */
+  function nextEdge(at: number): number | null {
+    let next: number | null = null;
+    for (const t of todos.values()) {
+      if (t.done || t.due === null) continue;
+      const edge = !t.soonSent && t.due - dueSoonMs > at ? t.due - dueSoonMs : !t.overdueSent ? t.due : null;
+      if (edge !== null && edge > at && (next === null || edge < next)) next = edge;
+    }
+    return next;
+  }
+
   function upsertTodo(id: string, title: string | undefined, due: string | null | undefined, at: number) {
     const prev = todos.get(id);
     const dueMs = due === undefined ? (prev?.due ?? null) : due === null ? null : Date.parse(due);
@@ -192,6 +204,7 @@ export function createPet(opts: PetOptions) {
     hub,
     load,
     tick,
+    nextEdge,
     view,
     /** Direct UI input: the user poked, acked the bubble, or shushed the pet. */
     active: (at: number) => send({ type: "user.active", at }),

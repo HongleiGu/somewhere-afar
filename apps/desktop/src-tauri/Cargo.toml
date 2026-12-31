@@ -18,6 +18,13 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+
+# Windows reminders that stay on screen with a sound (the notification plugin only sends silent,
+# 5-second ones). Already in the tree through the plugin.
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
 
 [profile.release]
 codegen-units = 1

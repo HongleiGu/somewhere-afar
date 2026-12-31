@@ -9,6 +9,10 @@ import { toSnapshot } from "../sync/state.ts";
 
 export const PET_SET_URL = "/pet-set/";
 const TICK_MS = 30_000;
+/** Todo reminders: "due soon" this long before, then "overdue" right at the deadline, each on
+ * the minute it's due (no gap between reminders, no daily cap: you asked for them). */
+const DUE_SOON_MINUTES = 5;
+const REMINDERS = { dailyCap: 0, cooldownMinutes: { todo_due_soon: 0, todo_overdue: 0 } };
 
 export const petView = signal<PetView | null>(null);
 /** The CharacterForge pet set, or null while loading / when the hub has none (a plain stand-in is drawn). */
@@ -45,7 +49,7 @@ export function startPet(sync: Sync, set: PetSet | null) {
   const now = Date.now();
   const tz = sync.notifier?.timezone ?? "Europe/London";
   const quietHours: QuietHours | null = sync.notifier?.quiet_hours ?? null;
-  const pet = createPet({ at: now, quietHours, config: { timezone: tz } });
+  const pet = createPet({ at: now, quietHours, dueSoonMinutes: DUE_SOON_MINUTES, config: { timezone: tz, ...REMINDERS } });
   pet.load(toSnapshot(sync.confirmed), now);
 
   let director: Director | null = null;
@@ -55,10 +59,32 @@ export function startPet(sync: Sync, set: PetSet | null) {
     console.warn("pet set unusable, drawing the stand-in", e);
   }
 
+  // A timer for the next deadline edge, so a reminder comes on time and not on the next round.
+  // A hidden window's timers can run a minute late, so the desktop shell also pings every few
+  // seconds ("afar-tick", see apps/desktop) and a passed edge is ticked then.
+  let edge: ReturnType<typeof setTimeout> | undefined;
+  let edgeAt: number | null = null;
+  const onEdge = () => {
+    pet.tick(Date.now());
+    refresh();
+  };
+  const arm = () => {
+    const next = pet.nextEdge(Date.now());
+    if (next === edgeAt) return;
+    clearTimeout(edge);
+    edgeAt = next;
+    if (next !== null) edge = setTimeout(onEdge, Math.min(next - Date.now() + 50, 2 ** 31 - 1));
+  };
+  const onShellTick = () => {
+    if (edgeAt !== null && Date.now() >= edgeAt) onEdge();
+  };
+  addEventListener("afar-tick", onShellTick);
+
   const refresh = () => {
     const v = pet.view();
     petView.value = v;
     director?.follow(v, Date.now());
+    arm();
   };
 
   const offs = [
@@ -81,7 +107,7 @@ export function startPet(sync: Sync, set: PetSet | null) {
   }, TICK_MS);
 
   live = { pet, director };
-  stopFns = [() => clearInterval(timer), ...offs, () => pet.stop()];
+  stopFns = [() => clearInterval(timer), () => clearTimeout(edge), () => removeEventListener("afar-tick", onShellTick), ...offs, () => pet.stop()];
   return live;
 }
 

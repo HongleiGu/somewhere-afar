@@ -6,6 +6,21 @@ import { isTauri } from "@tauri-apps/api/core";
 export const inDesktop = isTauri();
 export const isPetWindow = inDesktop && location.hash.startsWith("#/pet");
 
+/** Whether Cherry is on the taskbar: the shell says so (a hidden window can't tell by itself). */
+export let petShown = true;
+if (isPetWindow)
+  addEventListener("afar-pet-shown", (e) => {
+    petShown = (e as CustomEvent<boolean>).detail;
+    log(`on the taskbar: ${petShown}`);
+  });
+
+/** A line in the shell's log (cherry.log, see docs/desktop.md): why a reminder did or didn't show. */
+export function log(line: string) {
+  if (!inDesktop) return;
+  const who = isPetWindow ? "pet" : "main";
+  void import("@tauri-apps/api/core").then(({ invoke }) => invoke("pet_log", { line: `${who}: ${line}` }).catch(() => {}));
+}
+
 type Rect = [x: number, y: number, w: number, h: number];
 let lastSent = "";
 

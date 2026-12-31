@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "pet",
+  "description": "The pet window speaks for the app on the desktop, so it alone may raise Windows notifications.",
+  "windows": ["pet"],
+  "remote": {
+    "urls": ["https://*.ts.net"]
+  },
+  "permissions": ["notification:allow-is-permission-granted", "notification:allow-request-permission", "notification:allow-notify"]
+}

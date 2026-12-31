@@ -122,6 +122,17 @@ describe("rules", () => {
     expect(said[2]).toContain("late");
   });
 
+  it("says when to tick next: due soon, then due, then nothing", () => {
+    const pet = createPet({ at: T0, dueSoonMinutes: 5 });
+    expect(pet.nextEdge(T0)).toBeNull();
+    pet.hub(ev("todo.created", { todo_id: "a", title: "a", due_at: new Date(T0 + 20 * MIN).toISOString() }, T0));
+    expect(pet.nextEdge(T0)).toBe(T0 + 15 * MIN);
+    pet.tick(T0 + 15 * MIN);
+    expect(pet.nextEdge(T0 + 15 * MIN)).toBe(T0 + 20 * MIN);
+    pet.tick(T0 + 20 * MIN);
+    expect(pet.nextEdge(T0 + 20 * MIN)).toBeNull();
+  });
+
   it("several reminders at once become one nudge", () => {
     const pet = createPet({ at: T0 });
     const said: string[] = [];

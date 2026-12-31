@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pet-toast"
+description = "Enables the pet_toast command without any pre-configured scope."
+commands.allow = ["pet_toast"]
+
+[[permission]]
+identifier = "deny-pet-toast"
+description = "Denies the pet_toast command without any pre-configured scope."
+commands.deny = ["pet_toast"]

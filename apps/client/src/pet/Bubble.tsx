@@ -2,8 +2,6 @@
 import { sync } from "../store.ts";
 import { current, petView, refreshPet } from "./live.ts";
 
-const LATER_MIN = 30;
-
 export function Bubble() {
   const b = petView.value?.bubble;
   if (!b) return null;
@@ -14,11 +12,11 @@ export function Bubble() {
     current()?.pet.ack(Date.now());
     refreshPet();
   };
+  // "Later" only puts the bubble away: nothing is snoozed, so the next reminder (this todo
+  // overdue, a new notice) still comes, notification and all. A snooze that ends now does that.
   const later = () => {
     const now = Date.now();
-    const until = now + LATER_MIN * 60_000;
-    if (kind === "outbox") sync.emit("outbox.snoozed", { outbox_id: id, until: new Date(until).toISOString() });
-    current()?.pet.snooze(until, now);
+    current()?.pet.snooze(now, now);
     refreshPet();
   };
 
@@ -33,7 +31,7 @@ export function Bubble() {
         ) : (
           <button onClick={done()}>OK</button>
         )}
-        <button class="quiet" onClick={later} title={`Quiet for ${LATER_MIN} minutes`}>
+        <button class="quiet" onClick={later} title="Put this away; later reminders still come">
           Later
         </button>
       </div>
