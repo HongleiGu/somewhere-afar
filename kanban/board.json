@@ -64,20 +64,20 @@
       "updatedAt": "2026-12-22T15:19:52Z"
     },
     {
-      "status": "In Progress",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 4,
       "title": "Hub: event log, todos, outbox and sync endpoints",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/4",
       "labels": [
         "area: hub"
       ],
       "assignees": [],
       "milestone": null,
-      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [x] SQLite store: events, todos, pet_profile, outbox, devices\n- [x] SQLite store: job_runs, digests\n- [x] SQLite store: ideas (structured directions from digests)\n- [x] Append-only event log with client-generated IDs (safe retries)\n- [x] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [x] Outbox with per-message ack; ack on one device cancels others\n- [x] Scheduler: 07:30 paper scout via Hermes /v1/runs, catch-up, retry, restart recovery\n- [ ] Evening plan, reminders, weekly review (need their skills)\n- [ ] Bind to tailnet address / localhost only",
-      "updatedAt": "2026-12-24T16:52:43Z"
+      "body": "Source of truth for all devices. Scope depends on the brain decision (#1): only build what Hermes/OpenClaw doesn't already provide.\n\n- [x] SQLite store: events, todos, pet_profile, outbox, devices\n- [x] SQLite store: job_runs, digests\n- [x] SQLite store: ideas (structured directions from digests)\n- [x] Append-only event log with client-generated IDs (safe retries)\n- [x] Sync API: HTTP catch-up after cursor + WebSocket live sync\n- [x] Outbox with per-message ack; ack on one device cancels others\n- [x] Scheduler: 07:30 paper scout via Hermes /v1/runs, catch-up, retry, restart recovery\n- [x] Evening plan, reminders, weekly review (need their skills)\n- [x] Bind to tailnet address / localhost only\n",
+      "updatedAt": "2026-12-31T03:46:35Z"
     },
     {
       "status": "Done",
@@ -96,20 +96,20 @@
       "updatedAt": "2026-12-24T17:10:27Z"
     },
     {
-      "status": "Backlog",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 6,
       "title": "Windows client (PWA first)",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/6",
       "labels": [
         "area: client"
       ],
       "assignees": [],
       "milestone": null,
-      "body": "First client. Web UI in TypeScript; start as a PWA, wrap with Tauri 2 later.\n\n- [ ] Chat box, today's digest, todo list, ideas inbox, settings, the pet\n- [x] Local cache + outbox of unsynced events (works offline)\n- [x] Sync client: pull after cursor on launch/wake, then WebSocket\n- [x] Escalation: pet bubble → OS toast after 10 min → push after 30 min\n- [ ] Windows: tray icon, autostart, native toasts, optional transparent always-on-top pet window\n\n",
-      "updatedAt": "2026-12-24T23:56:56Z"
+      "body": "First client. Web UI in TypeScript; start as a PWA, wrap with Tauri 2 later.\n\n- [x] Chat box, today's digest, todo list, ideas inbox, settings, the pet\n- [x] Local cache + outbox of unsynced events (works offline)\n- [x] Sync client: pull after cursor on launch/wake, then WebSocket\n- [x] Escalation: pet bubble → OS toast after 10 min → push after 30 min\n- [x] Windows: tray icon, autostart, native toasts, optional transparent always-on-top pet window\n\n\n",
+      "updatedAt": "2026-12-31T03:46:38Z"
     },
     {
       "status": "Backlog",
