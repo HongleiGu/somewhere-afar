@@ -8,7 +8,6 @@ kanban-plugin: board
 
 - [ ] [#3 VPS: rent, join tailnet, lock down](https://github.com/HongleiGu/somewhere-afar/issues/3) #area-infra
 - [ ] [#9 Optional WeChat / QQ digest adapter](https://github.com/HongleiGu/somewhere-afar/issues/9) #area-channel
-- [x] [#10 Spike: WeChat iLink cold-send test (stale token, tokenless)](https://github.com/HongleiGu/somewhere-afar/issues/10) #area-channel #type-spike
 - [ ] [#11 Pet animations: one clip per state from CharacterForge](https://github.com/HongleiGu/somewhere-afar/issues/11) #area-pet
 
 
@@ -34,6 +33,7 @@ kanban-plugin: board
 - [x] [#6 Windows client (PWA first)](https://github.com/HongleiGu/somewhere-afar/issues/6) #area-client
 - [x] [#7 Paper scout job and digest screen](https://github.com/HongleiGu/somewhere-afar/issues/7) #area-brain
 - [x] [#8 Android client and push](https://github.com/HongleiGu/somewhere-afar/issues/8) #area-client
+- [x] [#10 Spike: WeChat iLink cold-send test (stale token, tokenless)](https://github.com/HongleiGu/somewhere-afar/issues/10) #area-channel #type-spike
 
 
 
