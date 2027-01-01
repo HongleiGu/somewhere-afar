@@ -53,6 +53,26 @@ else, and Docker publishes only on 127.0.0.1, because Docker's ports bypass ufw.
      `NTFY_TOPIC` in the box's `.env`). Keep *instant delivery* on, since there's no Google
      push for a self-hosted server.
 
+## Android
+
+The phone uses two apps: the **ntfy** app for notifications and our **web app** for the rest.
+[Decision 0002](decisions/0002-phone.md) explains why. You also need the **Tailscale** app,
+since the hub is only on the tailnet.
+
+1. **Tailscale:** sign in, then make it an always-on VPN: Android *Settings → Network →
+   VPN → Tailscale → Always-on VPN*. The names differ a little between phone makers.
+2. **Web app:** open the connect link from `pnpm hub device add <name>` in Chrome. Then,
+   from Chrome's menu, choose **Install app** (or *Add to home screen*).
+3. **ntfy:** subscribe as in step 5 of [From scratch](#from-scratch). Tapping a notification
+   opens the push's click URL, which is the web app (it usually opens the installed app).
+4. **Battery:** set both Tailscale and ntfy to *Unrestricted*: *Settings → Apps → <app> →
+   Battery*. Phones from Xiaomi, Huawei, OPPO, vivo and others also have an *Auto-start* or
+   *Background activity* switch. Turn it on for both, or Android will kill them and pushes
+   will come late.
+
+To check: lock the phone for 10 minutes, then run `ssh afar 'cd somewhere-afar && pnpm hub push-test'`.
+The push should arrive at once.
+
 ## Update
 
 ```sh
