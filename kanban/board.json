@@ -112,12 +112,12 @@
       "updatedAt": "2026-12-31T03:46:38Z"
     },
     {
-      "status": "Backlog",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 7,
       "title": "Paper scout job and digest screen",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/7",
       "labels": [
         "area: brain"
@@ -125,7 +125,7 @@
       "assignees": [],
       "milestone": null,
       "body": "Daily 07:30 paper scout, ideally as a Hermes/OpenClaw skill (reuse `paper-scout` from the openclaw project).\n\n- [ ] Stages: fetch (arXiv, Semantic Scholar, HF), triage, read, ideate, critique, deliver\n- [ ] Interests: LLMs, agents, RL, formal verification, fact-checking, world models, KG, RAG\n- [ ] Brief output: highlights, limitations, research directions with feasibility + novelty check\n- [ ] Results written to the hub's digest_items / ideas; push carries only \"digest ready\"\n- [ ] Digest screen in the client\n",
-      "updatedAt": "2026-12-22T15:20:03Z"
+      "updatedAt": "2027-01-01T21:22:12Z"
     },
     {
       "status": "Done",
@@ -165,7 +165,7 @@
       "repo": "HongleiGu/somewhere-afar",
       "number": 10,
       "title": "Spike: WeChat iLink cold-send test (stale token, tokenless)",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/10",
       "labels": [
         "area: channel",
@@ -174,7 +174,7 @@
       "assignees": [],
       "milestone": null,
       "body": "Stay silent toward the bot for 30 h or more, then send three messages cold:\n1. with the stale context_token\n2. tokenless\n3. message ID check\n\nRecord ret, errmsg, HTTP status, and whether it actually reached the phone. Decides whether #9 is worth building.\n",
-      "updatedAt": "2026-12-22T15:20:11Z"
+      "updatedAt": "2027-01-01T21:22:20Z"
     },
     {
       "status": "Backlog",
