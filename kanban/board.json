@@ -128,12 +128,12 @@
       "updatedAt": "2026-12-22T15:20:03Z"
     },
     {
-      "status": "Backlog",
+      "status": "Done",
       "type": "Issue",
       "repo": "HongleiGu/somewhere-afar",
       "number": 8,
       "title": "Android client and push",
-      "state": "OPEN",
+      "state": "CLOSED",
       "url": "https://github.com/HongleiGu/somewhere-afar/issues/8",
       "labels": [
         "area: client"
@@ -141,7 +141,7 @@
       "assignees": [],
       "milestone": null,
       "body": "- [ ] Same web client on Android (PWA first, Tauri 2 Android if it's mature enough)\n- [ ] ntfy push (works without Google Play push); tap opens the app over Tailscale\n- [ ] Docs: disable battery optimisation for Tailscale and the app\n",
-      "updatedAt": "2026-12-22T15:20:05Z"
+      "updatedAt": "2027-01-01T21:20:27Z"
     },
     {
       "status": "Backlog",
