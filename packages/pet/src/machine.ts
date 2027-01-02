@@ -59,11 +59,9 @@ export type PetEvent =
 /** What the pet asks the client to show. */
 export type PetEmitted =
   | { type: "nudge"; kind: NudgeKind; text: string; ref?: string; urgent: boolean; at: number }
-  | { type: "emote"; name: Emote; at: number };
+  /** A small idle emote; the pet pack decides which clip (`roll` in [0, 1) picks among its emotes). */
+  | { type: "emote"; roll: number; at: number };
 
-// Named after the CharacterForge pet set's one-shot clips (happy plays one cycle).
-export const EMOTES = ["stretch", "groom", "yawn", "happy"] as const;
-export type Emote = (typeof EMOTES)[number];
 
 // ---------------------------------------------------------------- context
 
@@ -285,7 +283,7 @@ export const petMachine = setup({
           if (value >= c.config.emotePerMinute) return;
           const pick = rngNext(rng);
           enqueue.assign({ rng: pick.rng });
-          enqueue.emit({ type: "emote", name: EMOTES[Math.floor(pick.value * EMOTES.length)]!, at: c.now });
+          enqueue.emit({ type: "emote", roll: pick.value, at: c.now });
         }),
       ],
     },

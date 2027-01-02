@@ -30,7 +30,7 @@ export const config = {
   timezone,
   /** The built PWA (apps/client/dist), served at /. Missing = API only. */
   clientDir: dir("CLIENT_DIR", "apps/client/dist"),
-  /** A CharacterForge pet set (manifest.json + sheets), served at /pet-set/. Missing = the client draws a stand-in. */
+  /** A pet pack (manifest.json + sheets, docs/pet-pack.md), served at /pet-set/. Missing = the client draws a stand-in. */
   petSetDir: dir("PET_SET_DIR", "../CharacterForge/characters/cherry_chimera/default/sprites/pet"),
   /** Phone push. Empty topic = push off (toasts still work). Topic name is the secret on ntfy.sh. */
   ntfy: {

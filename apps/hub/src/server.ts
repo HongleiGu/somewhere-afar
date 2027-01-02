@@ -37,7 +37,7 @@ export type ServerOptions = {
   mcp?: McpOptions;
   /** The built PWA, served at / (same origin as the API: no CORS, and the tailnet URL is the app URL). */
   clientDir?: string | null;
-  /** A CharacterForge pet set, served at /pet-set/. Public like the app shell: it's only art. */
+  /** A pet pack (docs/pet-pack.md), served at /pet-set/. Public like the app shell: it's only art. */
   petSetDir?: string | null;
 };
 

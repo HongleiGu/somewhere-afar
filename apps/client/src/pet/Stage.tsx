@@ -108,7 +108,8 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
           d.release(now);
         }
       } else {
-        live?.director?.play("poke", now);
+        const d = live?.director;
+        if (d && !d.trigger("click", now)) d.play("poke", now); // a pack's click trigger, else a poke
       }
       live?.pet.active(now); // poked or carried: she's paying attention now
       refreshPet();
@@ -149,7 +150,10 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
       if (d && d.mode === "falling") {
         const r = fall(b, dt, floor);
         b = r.body;
-        if (r.landed) d.land(now);
+        if (r.landed) {
+          d.land(now);
+          d.trigger("drop", now);
+        }
       } else if (d && d.mode === "free") {
         const v = petView.value;
         const strolling = b.walkTo !== null;
@@ -160,7 +164,7 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
           const r = walk(b, dt, k);
           b = r.body;
           if (r.arrived) d.walk(false, now);
-        } else if (v?.activity === "idle" && d.clip === "idle" && now > nextWander && !document.hidden) {
+        } else if (v?.activity === "idle" && d.role === "idle" && now > nextWander && !document.hidden) {
           b = { ...b, walkTo: wanderTarget(b.x, width, 50, Math.random(), reach) };
           d.walk(true, now);
           nextWander = now + 15_000 + Math.random() * 45_000;
@@ -197,7 +201,14 @@ export function Stage({ height = 260, floorGap = FLOOR_GAP, reach = 160 }: { hei
         const g = shown.f;
         const gx = pin.x - g.anchor[0] * k;
         const gy = pin.y - g.anchor[1] * k;
-        ctx.drawImage(shown.img, g.src.x, g.src.y, g.src.w, g.src.h, gx, gy, g.src.w * k, g.src.h * k);
+        if (g.flip) {
+          // A facing the pack made by mirroring the other one: the anchor is already mirrored.
+          ctx.save();
+          ctx.translate(gx + g.src.w * k, gy);
+          ctx.scale(-1, 1);
+          ctx.drawImage(shown.img, g.src.x, g.src.y, g.src.w, g.src.h, 0, 0, g.src.w * k, g.src.h * k);
+          ctx.restore();
+        } else ctx.drawImage(shown.img, g.src.x, g.src.y, g.src.w, g.src.h, gx, gy, g.src.w * k, g.src.h * k);
       }
       head = { x: feetX, y: Math.min(y + 10 * k, pin.y - 120 * k) };
     };

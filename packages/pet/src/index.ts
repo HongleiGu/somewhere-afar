@@ -18,6 +18,7 @@ import {
 
 export * from "./machine.ts";
 export * from "./director.ts";
+export { CLIENT_TRIGGERS, PACK_VERSION, ROLES, loadPack, parseClip, type Pack, type Report } from "./pack.ts";
 export type { NudgeKind } from "./lines.ts";
 
 export type PetView = {

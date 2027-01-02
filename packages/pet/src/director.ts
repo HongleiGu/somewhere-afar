@@ -1,36 +1,20 @@
-// From what the pet *is* (PetView) to what it *plays* (a clip and a frame), for a
-// CharacterForge pet set (manifest.json, see CharacterForge/docs/pet_set.md).
+// From what the pet *is* (PetView) to what it *plays* (a clip and a frame), for a pet pack
+// (manifest.json, see docs/pet-pack.md and pack.ts). It asks for roles ("idle", "alert") and
+// the pack picks the clip: a mood variant, a random variant, or a fallback.
 //
-// Postures need their in-between clips: ground -> sit is sit_down, sit -> ground is
-// stand_up, ground -> sleep is lie_down, sleep -> ground is wake. One-shots (alert,
-// yawn, groom, stretch, poke, one cycle of happy) only play standing, and every one
-// returns to the posture's loop. Pure and clocked by the caller, like the engine.
+// Postures need their in-between clips when the pack has them: ground -> sit is sit_down,
+// sit -> ground is stand_up, ground -> sleep is lie_down, sleep -> ground is wake. One-shots
+// (alert, emotes, poke, triggered clips, one cycle of a loop) only play standing, and every
+// one returns to the posture's loop. Pure and clocked by the caller, like the engine.
 //
 // The window owns position: it calls walk(true/false) as it slides the sprite, grab() when
 // the pointer lifts the pet (pickup -> dangle, pinned by the scruff), release() when it lets
 // go (fall, moved down by the caller) and land() when the feet reach the floor.
 import type { PetView } from "./index.ts";
-import type { Activity, Emote } from "./machine.ts";
+import type { Activity, MoodBand } from "./machine.ts";
+import { ROLES, loadPack, type Dir, type Pack, type PetSet } from "./pack.ts";
 
-export type Dir = "e" | "w" | "s";
-
-export type PetSetClip = {
-  motion?: string;
-  loop: boolean;
-  next: string | null;
-  frames: number;
-  seconds: number;
-  anchor: "ground" | "grab";
-  events?: Record<string, number>;
-  dirs: Partial<
-    Record<
-      Dir,
-      { sheet: string; frame_size: [number, number]; columns: number; ground: [number, number]; grab?: [number, number][] }
-    >
-  >;
-};
-
-export type PetSet = { set: string; character: string; fps: number; dirs: Dir[]; height: number; clips: Record<string, PetSetClip> };
+export type { Dir, PetSet, PetSetClip, Trigger } from "./pack.ts";
 
 type Posture = "ground" | "sit" | "sleep";
 export type Mode = "free" | "held" | "falling";
@@ -55,7 +39,9 @@ export type Frame = {
   sheet: string;
   /** Top-left of the frame within the sheet, and its size. */
   src: { x: number; y: number; w: number; h: number };
-  /** Pin this pixel of the frame to the pet's position on screen: the feet, or the scruff while held. */
+  /** Draw the frame flipped left-right (a facing made from the other side). */
+  flip: boolean;
+  /** Pin this pixel of the (drawn) frame to the pet's position on screen: the feet, or the scruff while held. */
   anchor: [number, number];
   /** The feet, always (turns a held pet's cursor position into where its feet are). */
   ground: [number, number];
@@ -63,31 +49,51 @@ export type Frame = {
   events: string[];
 };
 
-export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onClip?: (clip: string, at: number) => void }) {
+export type DirectorOptions = {
+  at: number;
+  dir?: Dir;
+  onClip?: (clip: string, at: number) => void;
+  /** Picks variants and trigger chances. Default Math.random. */
+  random?: () => number;
+};
+
+/** Throws when the pack has errors (see `loadPack(set).report`). */
+export function createDirector(input: PetSet | Pack, opts: DirectorOptions) {
+  const pack: Pack = "report" in input ? input : loadPack(input);
+  if (pack.report.errors.length) throw new Error(`pet pack "${pack.set.set ?? "?"}": ${pack.report.errors.join("; ")}`);
+  const set = pack.set;
+  const random = opts.random ?? Math.random;
   const ms = (clip: string) => (set.clips[clip]!.frames * 1000) / set.fps;
-  const can = (...clips: string[]) => clips.every((c) => !!set.clips[c]);
+
   let dir: Dir = opts.dir ?? "s";
+  let mood: MoodBand | null = null;
   let posture: Posture = "ground";
-  let loop = "idle";
-  let current = "idle";
+  let loop = "idle"; // the standing loop the state wants (a role)
+  let role = "idle"; // the role playing now...
+  let roleMood: MoodBand | null = null; // ...in which mood variant...
+  let current = pack.pick("idle", null, 0)!; // ...and the clip
   let started = opts.at;
-  let queue: string[] = []; // one-shots and transitions to play before settling into `loop`
+  let queue: string[] = []; // roles (one-shots and transitions) to play before settling into `loop`
   let lastFrame = -1;
   let deferred: string | null = null; // an alert that came while sitting, asleep or in the air
-  let once = false; // a looping clip (happy) played as a one-shot: one cycle, then on
+  let once = false; // a looping clip played as a one-shot: one cycle, then on
   let mode: Mode = "free";
   let walking = false;
 
-  for (const c of ["idle", "sit", "sleep", "talk", "alert", "sit_down", "stand_up", "lie_down", "wake"]) {
-    if (!set.clips[c]) throw new Error(`pet set "${set.set}" has no clip "${c}"`);
-  }
+  /** A posture the pack can't show is shown standing. */
+  const can = (p: Posture) => pack.has(POSTURE_LOOP[p]);
 
-  function start(clip: string, at: number, asOneShot = false) {
+  function start(r: string, at: number, asOneShot = false) {
+    const clip = pack.pick(r, mood, random());
+    if (!clip) return false;
+    role = r;
+    roleMood = pack.moodOf(r, mood);
     current = clip;
     started = at;
     lastFrame = -1;
     once = asOneShot && set.clips[clip]!.loop;
     opts.onClip?.(clip, at);
+    return true;
   }
 
   const settled = () => set.clips[current]!.loop && !once;
@@ -95,36 +101,43 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
     mode === "held" ? "dangle"
     : mode === "falling" ? "fall"
     : posture !== "ground" ? POSTURE_LOOP[posture]
-    : walking && loop === "idle" && can("walk") ? "walk"
+    : walking && loop === "idle" ? "walk"
     : loop;
+  /** Playing something other than the loop it should (another role, or the mood moved on)? */
+  const offLoop = () => {
+    const r = restLoop();
+    return role !== r || roleMood !== pack.moodOf(r, mood);
+  };
 
   /** Follow the pet's state: queue whatever gets us to the wanted posture and loop. */
   function follow(view: PetView, at: number) {
     advance(at);
+    mood = view.mood.band;
     const want = WANTS[view.activity];
-    loop = want.loop;
+    const wanted: Posture = can(want.posture) ? want.posture : "ground";
+    loop = wanted === want.posture ? want.loop : "idle";
     if (mode !== "free") return; // in the air: catch up after landing
-    if (want.posture === posture) {
-      // Same posture: a standing loop can cut straight over (idle/talk/walk stay near rest).
-      if (!queue.length && settled() && current !== restLoop() && posture === "ground") start(restLoop(), at);
+    if (wanted === posture) {
+      // Same posture: a loop can cut straight over (idle/talk/walk stay near rest).
+      if (!queue.length && settled() && offLoop()) start(restLoop(), at);
       return;
     }
     // Change posture: drop pending one-shots, leave the old posture, enter the new one.
     walking = false;
-    queue = [LEAVE[posture], ENTER[want.posture]].filter((c): c is string => !!c);
-    posture = want.posture;
+    queue = [LEAVE[posture], ENTER[wanted]].filter((c): c is string => !!c && pack.has(c));
+    posture = wanted;
     if (posture === "ground" && deferred) queue.push(deferred);
     deferred = null;
-    if (settled()) start(queue.shift()!, at); // cut a loop; let a one-shot finish
+    if (settled()) start(queue.shift() ?? restLoop(), at); // cut a loop; let a one-shot finish
   }
 
-  /** A one-shot: "alert" for a nudge, an emote, "poke" for a click. Plays standing only;
-   *  an alert while sitting, asleep or held waits until the pet is back on its feet. */
-  function play(clip: "alert" | "poke" | Emote, at: number) {
+  /** A one-shot: "alert" for a nudge, "poke" for a click, an emote or any clip of the pack.
+   *  Plays standing only; an alert while sitting, asleep or held waits until the pet is up. */
+  function play(clip: string, at: number) {
     advance(at);
-    if (!set.clips[clip]) return false;
+    if (!pack.pick(clip, mood, 0)) return false;
     if (posture !== "ground" || mode !== "free") {
-      if (clip === "alert") deferred = clip; // plays once the pet is up; emotes just don't happen
+      if (clip === "alert") deferred = clip; // plays once the pet is up; the rest just don't happen
       return clip === "alert";
     }
     if (settled()) start(clip, at, true);
@@ -132,25 +145,39 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
     return true;
   }
 
+  /** A random idle emote (the engine's `emote` event carries the roll). */
+  function emote(roll: number, at: number) {
+    const e = pack.emotes[Math.floor(roll * pack.emotes.length)];
+    return e ? play(e, at) : false;
+  }
+
+  /** Something happened (a hub event type, "click", "drop", "start"): play a clip the pack
+   *  ties to it, if any fires. The first one that fires wins. */
+  function trigger(on: string, at: number) {
+    for (const t of pack.triggers) {
+      if (t.on !== on || (t.chance !== undefined && random() >= t.chance)) continue;
+      return play(t.play, at);
+    }
+    return false;
+  }
+
   /** Walking in place while the caller slides the sprite (only instead of the idle loop). */
   function walk(on: boolean, at: number) {
     advance(at);
     walking = on;
-    if (mode === "free" && posture === "ground" && !queue.length && settled() && current !== restLoop()) {
-      start(restLoop(), at);
-    }
+    if (mode === "free" && posture === "ground" && !queue.length && settled() && offLoop()) start(restLoop(), at);
   }
 
   /** Lifted by the pointer: pickup, then dangle. From sitting or asleep it just snaps up. */
   function grab(at: number) {
-    if (!can("pickup", "dangle", "fall", "land")) return false;
     advance(at);
     if (mode !== "free") return true;
     mode = "held";
     posture = "ground";
     queue = [];
     walking = false;
-    start("pickup", at, true);
+    if (pack.has("pickup")) start("pickup", at, true);
+    else start("dangle", at);
     return true;
   }
 
@@ -169,16 +196,36 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
     mode = "free";
     queue = deferred ? [deferred] : [];
     deferred = null;
-    start("land", at, true);
+    if (pack.has("land")) return void start("land", at, true);
+    const next = queue.shift();
+    if (next) start(next, at, true);
+    else start(restLoop(), at);
   }
 
   /** Move time on: finished one-shots hand over to the queue, then to the loop. */
   function advance(at: number) {
     for (let guard = 0; guard < 16; guard++) {
       if (settled() || at - started < ms(current)) return;
+      const end = started + ms(current);
       const next = queue.shift();
-      start(next ?? restLoop(), started + ms(current), next !== undefined);
+      const after = set.clips[current]!.next;
+      if (next !== undefined) start(next, end, true);
+      // A custom clip's own "next" chains to another custom clip (cheer_start -> cheer); the
+      // app's roles hand over by state instead.
+      else if (after && !ROLES[after] && after !== current && posture === "ground" && mode === "free") startExact(after, end);
+      else start(restLoop(), end);
     }
+  }
+
+  /** A clip's own `next` (a custom chain): played as named. */
+  function startExact(clip: string, at: number) {
+    role = clip;
+    roleMood = null;
+    current = clip;
+    started = at;
+    lastFrame = -1;
+    once = set.clips[clip]!.loop;
+    opts.onClip?.(clip, at);
   }
 
   function frame(at: number): Frame {
@@ -189,7 +236,7 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
     const events: string[] = [];
     for (const [name, f] of Object.entries(c.events ?? {})) if (f > lastFrame && f <= i) events.push(name);
     lastFrame = c.loop && i < lastFrame ? i : Math.max(lastFrame, i);
-    const d = c.dirs[dir] ?? c.dirs.s ?? Object.values(c.dirs)[0]!;
+    const d = c.dirs[dir] ?? c.dirs.s ?? c.dirs.e ?? Object.values(c.dirs)[0]!;
     const [w, h] = d.frame_size;
     return {
       clip: current,
@@ -197,6 +244,7 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
       dir,
       sheet: d.sheet,
       src: { x: (i % d.columns) * w, y: Math.floor(i / d.columns) * h, w, h },
+      flip: !!d.mirror,
       anchor: c.anchor === "grab" && d.grab?.[i] ? d.grab[i]! : d.ground,
       ground: d.ground,
       events,
@@ -206,14 +254,22 @@ export function createDirector(set: PetSet, opts: { at: number; dir?: Dir; onCli
   return {
     follow,
     play,
+    emote,
+    trigger,
     walk,
     grab,
     release,
     land,
     frame,
     face: (d: Dir) => void (dir = d),
+    pack,
+    /** The clip playing. */
     get clip() {
       return current;
+    },
+    /** The role it plays ("idle" even when the clip is "idle@happy#2"). */
+    get role() {
+      return role;
     },
     get posture() {
       return posture;

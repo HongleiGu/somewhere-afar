@@ -16,18 +16,20 @@ setInterval(() => pet.tick(Date.now()), 30_000);
 onUserInput(() => pet.active(Date.now()));
 
 pet.on("nudge", (n) => showBubble(n.text, n.urgent));   // kind: notice | todo_due_soon | todo_overdue
-pet.on("emote", (e) => play(e.name));                    // stretch | groom | yawn | happy
+pet.on("emote", (e) => director.emote(e.roll, e.at));     // the pack picks which emote
 render(pet.view()); // { activity, mood: {value, band}, attention, bubble, notices, nudgesToday }
 ```
 
 `quiet_hours` and `timezone` come from `GET /v1/notifier`, so the pet sleeps when the
 hub holds pushes.
 
-## Looks: CharacterForge pet set
+## Looks: a pet pack
 
-Cherry's body is a **CharacterForge pet set**: 20 clips rendered from a rigged 3D model
-(`python -m forge creature pack <creature> --set pet`), with a `manifest.json` that is the
-contract. See `CharacterForge/docs/pet_set.md`. The current look is `cherry_chimera`
+The pet's body is a **pet pack**: a `manifest.json` and sprite sheets, defined in
+[pet-pack.md](pet-pack.md). That doc covers the roles, what stands in for a missing clip,
+mood and random variants, emotes and triggers. `pnpm pet check <folder>` checks a pack.
+Today's pack is a **CharacterForge pet set**: 20 clips rendered from a rigged 3D model
+(`python -m forge creature pack <creature> --set pet`, see `CharacterForge/docs/pet_set.md`). The current look is `cherry_chimera`
 (`CharacterForge/characters/cherry_chimera/default/sprites/pet/`, 5 MB). It is used by
 path, never copied into this repo, and any creature packed with the same set is a drop-in
 replacement. We play the pre-rendered sheets rather than live 3D: cheap enough to sit on
@@ -39,10 +41,12 @@ The **director** (`src/director.ts`) turns the pet's state into clips and frames
 import { createDirector } from "@afar/pet";
 const director = createDirector(manifest, { at: Date.now() });
 pet.on("nudge", (n) => director.play("alert", n.at));
-pet.on("emote", (e) => director.play(e.name, e.at));
+pet.on("emote", (e) => director.emote(e.roll, e.at));
+sync.onEvent((e) => director.trigger(e.type, Date.now()));  // the pack's triggers
 // each animation frame:
 director.follow(pet.view(), now);
-const f = director.frame(now); // {clip, frame, dir, sheet, src: {x,y,w,h}, anchor, ground, events}
+const f = director.frame(now); // {clip, frame, dir, sheet, src: {x,y,w,h}, flip, anchor, ground, events}
+// flip: a facing mirrored from the other side; draw the frame flipped left-right.
 ctx.drawImage(sheets[f.sheet], f.src.x, f.src.y, f.src.w, f.src.h, x - f.anchor[0], y - f.anchor[1], f.src.w, f.src.h);
 ```
 
@@ -51,9 +55,11 @@ ctx.drawImage(sheets[f.sheet], f.src.x, f.src.y, f.src.w, f.src.h, x - f.anchor[
 | sleep | `lie_down` → `sleep` (loop) → `wake` |
 | focus | `sit_down` → `sit` (loop) → `stand_up` |
 | thinking | `talk` (loop) |
-| idle / alert | `idle` (loop); a nudge plays `alert`, emotes play `yawn` / `groom` / `stretch` / one cycle of `happy` |
+| idle / alert | `idle` (loop); a nudge plays `alert`, emotes play the pack's emotes (a looping one for one cycle) |
 
-Postures change only through their in-between clips; a one-shot always finishes first;
+The table names roles: the pack picks the clip (a mood or random variant) and stands in
+for missing ones, for example no `sit` means focus stays standing. Postures change through
+their in-between clips when the pack has them; a one-shot always finishes first;
 an alert while sitting or asleep plays once the pet is up; emotes only happen standing.
 
 The window owns position; the director owns the clip:
@@ -61,10 +67,10 @@ The window owns position; the director owns the clip:
 | Window does | Call | Clips |
 |---|---|---|
 | slides the sprite at ~31 px/s | `walk(true / false, at)` | `walk` instead of `idle` |
-| click | `play("poke", at)` | `poke` |
+| click | `trigger("click", at) \|\| play("poke", at)` | the pack's click trigger, else `poke` |
 | pointer lifts her | `grab(at)` | `pickup` → `dangle`; `frame().anchor` is the scruff (`grab[frame]`), pin it to the cursor |
 | lets go | `release(at)` | `fall`; move her down yourself (`frame().ground` gives the feet) |
-| feet reach the floor | `land(at)` | `land` → whatever the state wants (e.g. `lie_down` again) |
+| feet reach the floor | `land(at)`, then `trigger("drop", at)` | `land` → whatever the state wants (e.g. `lie_down` again) |
 
 Grabbed while sitting or asleep, she snaps straight to `pickup`; state changes and alerts
 in the air wait until she has landed. `mode` is `free | held | falling`. The PWA's stage

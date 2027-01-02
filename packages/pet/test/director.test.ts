@@ -89,7 +89,7 @@ describe("director", () => {
     const d = createDirector(SET, { at: at("06:00:00"), onClip: (c) => log.push(c) });
     const pet = createPet({ at: at("06:00:00"), seed: 42, quietHours: DAY.quiet });
     pet.on("nudge", (n) => d.play("alert", n.at));
-    pet.on("emote", (e) => d.play(e.name, e.at));
+    pet.on("emote", (e) => d.emote(e.roll, e.at));
     const events = [...DAY.events].sort((a, b) => a.t.localeCompare(b.t));
     let seq = 0;
     for (let t = at("06:00:00"); t <= at("23:59:30"); t += 30_000) {

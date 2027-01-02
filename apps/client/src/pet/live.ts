@@ -13,9 +13,11 @@ const TICK_MS = 30_000;
  * the minute it's due (no gap between reminders, no daily cap: you asked for them). */
 const DUE_SOON_MINUTES = 5;
 const REMINDERS = { dailyCap: 0, cooldownMinutes: { todo_due_soon: 0, todo_overdue: 0 } };
+/** A hub event older than this (caught up after being offline) doesn't trigger a clip. */
+const TRIGGER_FRESH_MS = 60_000;
 
 export const petView = signal<PetView | null>(null);
-/** The CharacterForge pet set, or null while loading / when the hub has none (a plain stand-in is drawn). */
+/** The pet pack (manifest.json, see docs/pet-pack.md), or null while loading / when the hub has none (a plain stand-in is drawn). */
 export const petSet = signal<PetSet | null | "missing">(null);
 
 export type Live = { pet: Pet; director: Director | null };
@@ -55,8 +57,9 @@ export function startPet(sync: Sync, set: PetSet | null) {
   let director: Director | null = null;
   try {
     director = set ? createDirector(set, { at: now }) : null;
+    for (const w of director?.pack.report.warnings ?? []) console.warn("pet pack:", w);
   } catch (e) {
-    console.warn("pet set unusable, drawing the stand-in", e);
+    console.warn("pet pack unusable, drawing the stand-in", e);
   }
 
   // A timer for the next deadline edge, so a reminder comes on time and not on the next round.
@@ -92,15 +95,17 @@ export function startPet(sync: Sync, set: PetSet | null) {
       director?.play("alert", Date.now());
       for (const fn of nudgeFns) fn(e.text, e.urgent);
     }),
-    pet.on("emote", (e) => void director?.play(e.name, Date.now())),
+    pet.on("emote", (e) => void director?.emote(e.roll, Date.now())),
     sync.onEvent((e) => {
       pet.hub(e);
       pet.tick(Date.now());
       refresh();
+      if (Date.now() - Date.parse(e.received_at) < TRIGGER_FRESH_MS) director?.trigger(e.type, Date.now());
     }),
   ];
   pet.tick(now);
   refresh();
+  director?.trigger("start", now);
   const timer = setInterval(() => {
     pet.tick(Date.now());
     refresh();

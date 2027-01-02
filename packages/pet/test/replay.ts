@@ -19,7 +19,7 @@ export function replay(day: Day, opts: { seed?: number; from?: string; to?: stri
   const said: string[] = [];
   const emotes: string[] = [];
   pet.on("nudge", (n) => said.push(`${hm(n.at)} ${n.kind}${n.urgent ? "!" : ""} ${n.text}`));
-  pet.on("emote", (e) => emotes.push(`${hm(e.at)} ${e.name}`));
+  pet.on("emote", (e) => emotes.push(`${hm(e.at)} ${e.roll.toFixed(3)}`));
 
   const timeline: string[] = [];
   let last = "";
